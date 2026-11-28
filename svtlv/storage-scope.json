@@ -121,6 +121,7 @@
       "genres_*",
       "icon_*",
       "jassub_base",
+      "kp_*",
       "lampa_*",
       "lampa_uid",
       "loading_progress_step_*",
@@ -255,6 +256,7 @@
     "torrserver_password"
   ],
   "notes": {
+    "kp_*": "Kinopoisk lookup identifiers in the in-memory ServiceKinopoisk map. The conservative inventory detects the quoted prefix. These identifiers are not storage writes and must not enter account export.",
     "_policy": "Version 1 allowlist: user and user_connection sync with the same save timing and persistence requirements. Includes portable parser, appearance, catalog, playback and Shots preferences plus the encrypted CUB login and selected profile. Oversized uploads fail without dropping values; any storage write failure disables sync for the page. All other scopes and unclassified keys stay local. Prefixes end in *; exact entries override prefixes, then the longest prefix wins. The encrypt list alone chooses which exported keys the API seals; the backend knows no setting names. Classification does not itself change any upstream writer.",
     "_extraction": "The guard conservatively inventories all settings data-name values and quoted *_ concatenations, including buttons, translation/metric identifiers and a commented country_ expression. These non-storage fragments are classified locally and documented below; they do not authorize export.",
     "app.js": "Legacy application-bundle cache removed from localStorage at startup and excluded from CUB backup; never account data.",
