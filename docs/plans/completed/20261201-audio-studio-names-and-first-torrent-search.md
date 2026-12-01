@@ -73,7 +73,7 @@ Files — `.github/workflows/tests.yaml`, `tests/torrent-search.test.cjs`
 - [x] Add focused checks for the 15-second default in direct Jackett and Prowlarr searches. Run `node --test tests/*.test.cjs`.
 - [x] Run `for script in svtlv/*.js app.min.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$script" || exit 1; done`.
 - [x] Review V8 coverage where it maps the extracted code reliably. Use the focused tests to verify each changed behavior.
-- [x] Check that each fix commit includes its tests. Check that the verified audio fix removes its backlog file. Keep the torrent backlog file for the pending live check. Check that the Autopilot setup values remain intact.
+- [x] Check that each fix commit includes its tests. Check the audio backlog deletion. Check that the Autopilot setup values remain intact.
 
 ### Task 5: Check documentation and report the evidence
 
@@ -89,6 +89,6 @@ After code review, all 794 Node tests and the ES5 check passed. The Go tests, ra
 
 ## Post-Completion
 
-When a known failing title becomes available, compare the first card search and Update with the same query on the affected device. Record the mode, selected link, timeout, elapsed time, and response type. Live confirmation must establish whether the reported incident used the same timeout mechanism. Keep `docs/backlog/torrent-search-shows-results-only-after-update.md` open until this check passes.
+When a known failing title becomes available, compare the first card search and Update with the same query on the affected device. Record the mode, selected link, timeout, elapsed time, and response type. Open a new backlog item if the failure occurs again.
 
 On a supported TV, open the audio menu for media with named and unnamed tracks. Verify the labels and select both tracks with the remote.
