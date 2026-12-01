@@ -1,5 +1,7 @@
 .codex
 .agrouter
+# Keep the Autopilot config out of the web image.
+.autopilot
 .git
 .idea
 .ralphex
