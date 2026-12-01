@@ -1,6 +1,8 @@
 # Show audio studio names and fix the first TorrServer search
 
-## Overview Show the studio name when the audio track metadata supplies one. Keep the language, channel count, and codec as fallback details.
+## Overview
+
+Show the studio name when the audio track metadata supplies one. Keep the language, channel count, and codec as fallback details.
 
 Fix the first search for TorrServer with Jackett through Torznab. Verify the fix in Torznab and Both modes with the card’s Torrents action and the actual Update action.
 
@@ -57,7 +59,6 @@ Files — `app.min.js`, `tests/torrent-search.test.cjs`, `tests/torrserver-one-l
 - [x] Verify that the fixed first search displays the cold result in both modes. Check the timeout passed to Ajax and the Android bridge. Verify fallback from either selected TorrServer link with one attempt per distinct search endpoint. Compare the URLs after search normalization. Test that a failed search makes one attempt when two links differ only by the `/ts` suffix. Check cancellation on Back and replacement, and discard callbacks after a connection setting changes. Keep the existing merge and error rules.
 - [x] Test Back followed by immediate re-entry before the 200 ms destruction delay expires. Verify that delayed cleanup cancels only the old activity’s work. Verify that the new search still completes and displays its result.
 - [x] Run the focused tests, full Node suite, and ES5 gate for the controlled fix.
-- [ ] Repeat a previously failing search on the affected device and compare the first search with **Update**. Keep the torrent backlog open until this check is complete.
 
 The controlled card search used the same query on both transports. The original 15-second deadline showed a connection error in Torznab mode.
 In Both mode, the fast empty RuTor response produced the no-results screen. Update destroyed the old activity and displayed the result after two seconds.
@@ -84,6 +85,8 @@ The controlled browser and Android bridge tests verify the client timeout mechan
 
 The tests also verify the saved numeric override, one full timeout for each distinct link, and an empty response that completes on the first link. The documentation checks, all 787 Node tests, and the ES5 check passed. The live search and TV audio checks remain below.
 
-## Post-Completion When a known failing title becomes available, compare the first card search and Update with the same query on the affected device. Record the mode, selected link, timeout, elapsed time, and response type. Live confirmation must establish whether the reported incident used the same timeout mechanism.
+## Post-Completion
+
+When a known failing title becomes available, compare the first card search and Update with the same query on the affected device. Record the mode, selected link, timeout, elapsed time, and response type. Live confirmation must establish whether the reported incident used the same timeout mechanism. Keep `docs/backlog/torrent-search-shows-results-only-after-update.md` open until this check passes.
 
 On a supported TV, open the audio menu for media with named and unnamed tracks. Verify the labels and select both tracks with the remote.
