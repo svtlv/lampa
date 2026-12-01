@@ -22,6 +22,12 @@ The application does not operate its own media-distribution servers.
 The distribution consists entirely of static files and can also be served by a
 regular web server for use in a compatible browser.
 
+## Audio track names
+
+During playback, open **Audio tracks** to see the available tracks. Lampa shows
+the studio name when the track data supplies one. Otherwise, the menu shows
+available details such as the language, channel count, and codec.
+
 ## Repository contents
 
 | Path | Purpose |
@@ -41,13 +47,12 @@ regular web server for use in a compatible browser.
 | `backend/` | `lampa-api`, a fork-only Go service that stores user data in PostgreSQL; see [`backend/README.md`](backend/README.md) |
 | `docs/` | Designs and completed implementation plans |
 
-Despite its name, `app.min.js` is readable compiled output. The web application
-has no package manager or build command. Fork-only add-ons and the two-link
-TorrServer configuration have Node runtime checks and an ES5 syntax gate. Changes
-to the application bundle or compiled CSS are made directly; browser and TV
-verification remains manual. The test command is in [`backend/README.md`](backend/README.md).
-The Go module under `backend/` is the exception: it has its own `Makefile`, tests
-and linter, documented in [`backend/README.md`](backend/README.md).
+Despite its name, `app.min.js` is readable compiled output. Edit it and the
+compiled CSS directly. The web application has no package manager or build
+command. Run `node --test tests/*.test.cjs` from the repository root. CI checks
+ES5 syntax and runs focused tests for audio track labels and torrent search.
+Verify changes on the target browser or TV. See [`backend/README.md`](backend/README.md)
+for the Go module's tests and linter.
 
 ## Run locally
 
@@ -373,6 +378,26 @@ publishes no port and keeps no data. To use it, open the Jackett dashboard, set
 **FlareSolverr API URL** to `http://flaresolverr:8191`, keep the default
 **FlareSolverr Max Timeout** and select **Apply server settings**. Then test the
 indexers that reported Cloudflare errors.
+
+In **Settings → Parser**, the **Default** timeout gives each Torznab request
+through TorrServer 50 seconds per attempt. RuTor and direct Jackett and Prowlarr
+searches get 15 seconds per attempt. **Both** mode uses 15 seconds for RuTor and
+50 seconds for Torznab. A numeric choice, including 15 seconds, applies to every
+provider and both TorrServer links. Select **Default** to restore the provider
+timeouts.
+
+After a failed TorrServer request, Lampa tries the other configured link once
+if it gives a different search URL. Lampa removes a trailing `/ts` from the
+server path. The comparison treats host names without regard to case and treats
+explicit default ports as equivalent to omitted ports. Each attempt gets the
+full timeout for that provider.
+
+TorrServer MatriX.150 can return an empty HTTP 200 array when an upstream indexer
+fails and the search produces no results. Lampa accepts the empty array as a
+successful response. If the full search has no results, Lampa shows the
+no-results screen.
+[TorrServer indexer search](https://github.com/YouROK/TorrServer/blob/MatriX.150/server/torznab/torznab.go)
+[TorrServer search handler](https://github.com/YouROK/TorrServer/blob/MatriX.150/server/web/api/torznab.go)
 
 TorrServer settings changes require the **full settings object**, not a sparse
 patch, and reconnect the torrent client, dropping active torrents. Change settings
