@@ -472,9 +472,10 @@ test('shared auth does not leak to similar or unrelated URLs', () => {
 for (const android of [false, true]) test('search retries preserve /ts compatibility, query, timeout and credentials: android=' + android, () => {
   const d = routedDevice({...credentials, torrserver_url: 'https://first/path/ts/',
     torrserver_url_two: 'https://second/root/ts', parse_timeout: '20', torrserver_search_type: 'rutor'}, android);
-  vm.runInContext(source('buildUrl$1') + source('torrserver'), d.context);
+  const parserStart = bundle.indexOf('  var network$2 = new Request();');
+  const parserEnd = bundle.indexOf('  function isAnimeMovie(', parserStart);
+  vm.runInContext(bundle.slice(parserStart, parserEnd) + source('buildUrl$1') + source('torrserver'), d.context);
   d.context.Utils$1.buildUrl = d.context.buildUrl$1;
-  d.context.network$2 = new d.context.Request();
   const results = [];
   d.context.torrserver({search: 'Movie & title'}, d.context.Torserver.url(), json => results.push(json), () => assert.fail('search failed'));
   assert.equal(d.requests[0].url, 'https://first/path/search/?query=Movie%20%26%20title');
