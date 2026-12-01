@@ -85,6 +85,8 @@ The controlled browser and Android bridge tests verify the client timeout mechan
 
 The tests also verify the saved numeric override, one full timeout for each distinct link, and an empty response that completes on the first link. The documentation checks, all 787 Node tests, and the ES5 check passed. The live search and TV audio checks remain below.
 
+After code review, all 794 Node tests and the ES5 check passed. The Go tests, race tests, linter, and Compose validation also passed. The review verified that mixed search responses keep usable rows and that audio labels fill in missing track details.
+
 ## Post-Completion
 
 When a known failing title becomes available, compare the first card search and Update with the same query on the affected device. Record the mode, selected link, timeout, elapsed time, and response type. Live confirmation must establish whether the reported incident used the same timeout mechanism. Keep `docs/backlog/torrent-search-shows-results-only-after-update.md` open until this check passes.
