@@ -9,7 +9,7 @@ Fix the first search for TorrServer with Jackett through Torznab. Verify the fix
 - `app.min.js` contains the audio menu, Parser, Request, and the torrent activity. Lampa ships this ES5 bundle directly.
 - The audio menu gives per-track translation metadata priority. FFprobe can supply a track title or handler name. HLS, DASH, native players, and external audio also supply track metadata.
 - The card’s Torrents action prepares the query and pushes an activity. The activity calls Parser and then filters and displays the results. Update replaces the activity with the same search parameters. Destruction clears the old Parser callbacks.
-- TorrServer search passes the 15-second default to `/torznab/search/` and `/search/`. Browser Ajax and the Android bridge receive this timeout. Each endpoint can fall back once to the other distinct TorrServer link.
+- Before this change, both TorrServer search providers used a 15-second default per attempt. Torznab now uses 50 seconds per attempt when no numeric timeout is saved. Browser Ajax and the Android bridge receive the provider timeout. Each provider can fall back once to the other distinct TorrServer link.
 - A controlled check drove the original Parser and Request through both transport paths. A Torznab result due at 40 seconds timed out. In Both mode, a quick empty RuTor response made the combined result empty. A second request with the same query returned a row after two seconds. This check ran at the Parser boundary. Task 3 will exercise the card and Update.
 - The official client documents about 40 seconds for Jackett `all` when an indexer fails. Its 100-second jsoup setting provides about 50 seconds for the response. The pinned TorrServer queries configured Torznab providers in sequence and uses Go’s default HTTP client. These sources support a bounded client default. Total server time can vary with the provider configuration. [Official client search](https://github.com/YouROK/TorrServe/blob/master/app/src/main/java/ru/yourok/torrserve/server/api/Api.kt) · [MatriX.150 Torznab code](https://github.com/YouROK/TorrServer/blob/MatriX.150/server/torznab/torznab.go)
 - MatriX.150 can turn an upstream error into an empty HTTP 200 array. Lampa receives the same payload for a valid search with no matches. [MatriX.150 search handler](https://github.com/YouROK/TorrServer/blob/MatriX.150/server/web/api/torznab.go)
@@ -56,7 +56,8 @@ Files — `app.min.js`, `tests/torrent-search.test.cjs`, `tests/torrserver-one-l
 - [x] Show the effective default in the timeout setting, including both provider deadlines in Both mode. Add a Default option that restores the effective default after a numeric selection. Test the unset display, a numeric selection, and a return to Default.
 - [x] Verify that the fixed first search displays the cold result in both modes. Check the timeout passed to Ajax and the Android bridge. Verify fallback from either selected TorrServer link with one attempt per distinct search endpoint. Compare the URLs after search normalization. Test that a failed search makes one attempt when two links differ only by the `/ts` suffix. Check cancellation on Back and replacement, and discard callbacks after a connection setting changes. Keep the existing merge and error rules.
 - [x] Test Back followed by immediate re-entry before the 200 ms destruction delay expires. Verify that delayed cleanup cancels only the old activity’s work. Verify that the new search still completes and displays its result.
-- [x] Run the focused tests, full Node suite, and ES5 gate. Remove the torrent backlog file in the verified fix commit. Keep it open if the reproduced failure needs unavailable evidence or a service change. Report the specific dependency.
+- [x] Run the focused tests, full Node suite, and ES5 gate for the controlled fix.
+- [ ] Repeat a previously failing search on the affected device and compare the first search with **Update**. Keep the torrent backlog open until this check is complete.
 
 The controlled card search used the same query on both transports. The original 15-second deadline showed a connection error in Torznab mode.
 In Both mode, the fast empty RuTor response produced the no-results screen. Update destroyed the old activity and displayed the result after two seconds.
@@ -71,13 +72,13 @@ Files — `.github/workflows/tests.yaml`, `tests/torrent-search.test.cjs`
 - [x] Add focused checks for the 15-second default in direct Jackett and Prowlarr searches. Run `node --test tests/*.test.cjs`.
 - [x] Run `for script in svtlv/*.js app.min.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$script" || exit 1; done`.
 - [x] Review V8 coverage where it maps the extracted code reliably. Use the focused tests to verify each changed behavior.
-- [x] Check that each fix commit includes its tests. Check that the verified audio fix removes its backlog file. Check that the torrent fix removes its backlog file only if it meets Task 3’s verification criteria. Keep the torrent backlog file if the fix needs more evidence or a service change. Check that the Autopilot setup changes remain intact.
+- [x] Check that each fix commit includes its tests. Check that the verified audio fix removes its backlog file. Keep the torrent backlog file for the pending live check. Check that the Autopilot setup values remain intact.
 
 ### Task 5: Check documentation and report the evidence
 
 - [x] Check the documented Torznab default, numeric overrides, and per-link fallback against the tests. Run the relevant documentation checks after edits.
 - [x] Report the controlled first-search result, the faster Update result, and the remaining live checks. State that the controlled result verifies the client timeout mechanism.
-- [x] Update `AGENTS.md` only if the implementation changes a project convention. The fixes follow the existing project conventions.
+- [x] Record search request ownership, URL comparison, and the focused checks in `AGENTS.md` and `CLAUDE.md`.
 
 The controlled browser and Android bridge tests verify the client timeout mechanism. With a 15-second timeout, the first card search showed a connection error in Torznab mode. In Both mode, the fast empty RuTor response led to the no-results screen. Update sent the same query and showed the result after two seconds. With the 50-second Torznab default, the first search showed the result after 40 seconds in both modes.
 

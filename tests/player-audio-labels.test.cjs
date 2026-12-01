@@ -43,7 +43,7 @@ function node() {
   return result;
 }
 
-function menu() {
+function menu({language = 'en'} = {}) {
   const requests = new Map();
   const controls = new Map();
   const playerEvents = new Map();
@@ -86,7 +86,8 @@ function menu() {
       this.silent = (url, ready) => requests.set(url, ready);
     },
     Subscribe$2: () => ({send() {}}),
-    Lang: {translate: key => ({player_unknown: 'Unknown', filter_lang_ru: 'Russian'})[key] || key},
+    Lang: {translate: (key, code = language) => ({player_unknown: 'Unknown',
+      filter_lang_ru: code === 'ru' ? 'Русский' : 'Russian'})[key] || key},
     Arrays: {isArray: Array.isArray},
     Utils$1: {},
     Controller: {
@@ -168,27 +169,30 @@ test('the audio menu distinguishes studios and falls back for empty or generic f
   ]);
 });
 
-test('translations keep their priority and do not rename tracks that ignore them', () => {
+test('translations take priority and missing studio names use playback metadata', () => {
   const m = menu();
   m.context.Option.setTracks([
     {...technical, label: 'Original label'},
     {...technical, name: 'Original name', ignore_translate: true},
     {...technical, label: 'No translation'},
-    {...technical, label: 'Original fourth label'}
+    {...technical, label: 'Original fourth label'},
+    {...technical}
   ]);
   m.context.Option.setTranslates({tracks: [
     {language: 'en', title: 'Translated studio'},
     {name: 'Ignored translation'},
     null,
+    {language: 'en', label: 'Default'},
     {language: 'en', extra: {channels: 6, fourCC: 'AAC'}}
   ]});
   assert.deepEqual(m.open(), [
-    '1 / Translated studio', '2 / Original name', '3 / No translation', '4 / en / 6 Ch / AAC'
+    '1 / Translated studio', '2 / Original name', '3 / No translation',
+    '4 / Original fourth label', '5 / en / 6 Ch / AAC'
   ]);
 });
 
 test('FFprobe uses a valid title before a handler and ignores invalid titles', () => {
-  const m = menu();
+  const m = menu({language: 'ru'});
   const audio = tags => ({codec_type: 'audio', channels: 2, codec_name: 'eac3', tags: {language: 'rus', ...tags}});
   m.context.play$1({ffprobe: [
     {codec_type: 'video', tags: {title: 'Video'}},
@@ -196,36 +200,40 @@ test('FFprobe uses a valid title before a handler and ignores invalid titles', (
     audio({title: '   ', handler_name: 'Blank Title Studio'}),
     audio({title: 'SoundHandler', handler_name: 'Generic Title Studio'}),
     audio({title: {unexpected: true}, handler_name: 'Malformed Title Studio'}),
+    audio({title: 'Russian', handler_name: 'Language Title Studio'}),
+    audio({title: 'Русский', handler_name: 'Localized Title Studio'}),
     audio({title: 'AudioHandler', handler_name: 'SoundHandler'})
   ]});
-  m.context._video.audioTracks = Array.from({length: 5}, () => ({}));
+  m.context._video.audioTracks = Array.from({length: 7}, () => ({}));
   m.context.loaded$4();
   assert.deepEqual(m.open(), [
     '1 / Title Studio', '2 / Blank Title Studio', '3 / Generic Title Studio',
-    '4 / Malformed Title Studio', '5 / rus / 2 Ch / eac3'
+    '4 / Malformed Title Studio', '5 / Language Title Studio', '6 / Localized Title Studio', '7 / rus / 2 Ch / eac3'
   ]);
 });
 
 test('HLS, DASH, and native tracks retain source priority', () => {
   const m = menu();
   const native = {length: 1, 0: {...technical, label: 'Native Studio'}};
+  const dashTrack = () => ({lang: 'ru', labels: [null, {lang: 'ru', text: 'ru'}, {lang: 'ru', text: 'DASH Studio'}]});
   m.context._video.audioTracks = native;
-  m.dash.tracks = [{lang: 'ru', label: 'DASH Studio'}];
+  m.dash.tracks = [dashTrack()];
   m.hls.audioTracks = [{id: 0, lang: 'ru', name: 'HLS Studio'}];
 
   m.context.loaded$4();
   assert.deepEqual(m.open(), ['1 / HLS Studio']);
   m.close();
   m.hls.audioTracks = [{id: 0, lang: 'ru', name: 'Audio 1'}];
-  m.dash.tracks = [{lang: 'ru', label: 'DASH Studio'}];
+  m.dash.tracks = [dashTrack()];
   m.context.loaded$4();
   assert.deepEqual(m.open(), ['1 / ru']);
   m.close();
   m.hls.audioTracks = [];
-  m.dash.tracks = [{lang: 'ru', label: 'DASH Studio'}];
+  m.dash.tracks = [dashTrack()];
   m.context.loaded$4();
   assert.deepEqual(m.open(), ['1 / DASH Studio']);
-  m.close();
+  m.rows[0].enter();
+  assert.equal(m.dash.current, m.dash.tracks[0]);
   m.dash.tracks = [];
   m.context.loaded$4();
   assert.deepEqual(m.open(), ['1 / Native Studio']);
@@ -251,17 +259,21 @@ test('GStreamer uses the probe title or technical details in stream order', () =
     {Type: 'Video', CapsName: 'video/x-h264'},
     track('Studio One'), track('Audio Track 2'), track({title: 'Invalid'}), track('Studio Four')
   ]});
-  m.requests.get('http://server/audio/hash/1')([{lang: 'rus', title: 'External Studio.mka', format: 'eac3'}]);
+  m.requests.get('http://server/audio/hash/1')([
+    {lang: 'rus', title: 'Default.mka', name: 'External Studio.mka', format: 'eac3'},
+    {lang: 'rus', name: 'Audio Track 2.mka ', format: 'aac'}
+  ]);
   assert.deepEqual(m.open(), [
     '1 / Studio One', '2 / Russian / AAC · 5.1 · 48 kHz',
-    '3 / Russian / AAC · 5.1 · 48 kHz', '4 / Studio Four', '5 / [ext] External Studio'
+    '3 / Russian / AAC · 5.1 · 48 kHz', '4 / Studio Four', '5 / [ext] External Studio',
+    '6 / Russian / [ext] / AAC'
   ]);
-  assert.deepEqual(m.selected(), [false, true, false, false, false]);
+  assert.deepEqual(m.selected(), [false, true, false, false, false, false]);
   m.rows[3].enter();
   assert.deepEqual(m.routes, ['http://server/gst/hash/play?audio=3']);
   assert.equal(m.focus(), 'player_panel');
   assert.equal(m.open()[3], '4 / Studio Four');
-  assert.deepEqual(m.selected(), [false, false, false, true, false]);
+  assert.deepEqual(m.selected(), [false, false, false, true, false, false]);
 });
 
 test('the audio menu renders literal text and keeps track identity on reopen', () => {
@@ -269,7 +281,7 @@ test('the audio menu renders literal text and keeps track identity on reopen', (
   const calls = [];
   const studio = '<img src=x onerror=alert(1)> &amp; & {subtitle} {@test} #{player_unknown} $&';
   const tracks = [
-    {...technical, label: studio, title: 'Source title', selected: true, enabled: true},
+    {...technical, label: studio, title: 'Source title', separator: true, selected: true, enabled: true},
     {...technical, label: 'Second & Studio', selected: false, enabled: false},
     m.context.externalItem({name: 'External Studio.mka', format: 'eac3'}, 'http://server'),
     {...technical, name: 'Custom', onSelect: track => calls.push(track)}

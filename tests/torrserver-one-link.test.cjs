@@ -124,7 +124,12 @@ for (const selection of [undefined, '', 'one', 'two', 'invalid']) {
       test('parser uses the working endpoint: ' + label, () => {
         const d = device({...values, parser_torrent_type: 'torrserver'});
         const urls = [], failures = [];
-        d.context.torrserver = (params, url, done) => {urls.push(url); done({Results: []});};
+        d.context.network$2 = {};
+        d.context.torrserver = (params, url, done, fail, network) => {
+          assert.equal(network, d.context.network$2);
+          urls.push(url);
+          done({Results: []});
+        };
         d.context.Lang = {translate: key => key};
         d.context.Torserver = {url: d.context[torrserverURL]};
         vm.runInContext(source('get$5'), d.context);
@@ -477,7 +482,8 @@ for (const android of [false, true]) test('search retries preserve /ts compatibi
   vm.runInContext(bundle.slice(parserStart, parserEnd) + source('buildUrl$1') + source('torrserver'), d.context);
   d.context.Utils$1.buildUrl = d.context.buildUrl$1;
   const results = [];
-  d.context.torrserver({search: 'Movie & title'}, d.context.Torserver.url(), json => results.push(json), () => assert.fail('search failed'));
+  d.context.torrserver({search: 'Movie & title'}, d.context.Torserver.url(), json => results.push(json),
+    () => assert.fail('search failed'), d.context.network$2);
   assert.equal(d.requests[0].url, 'https://first/path/search/?query=Movie%20%26%20title');
   d.requests[0].success({invalid: true});
   assert.equal(d.requests[1].url, 'https://second/root/search/?query=Movie%20%26%20title');

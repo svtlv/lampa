@@ -380,6 +380,8 @@ test('timely empty, HTTP errors, invalid payload and filtered rows use distinct 
     [{data: []}, 'search_nofound'],
     [{status: 502}, connect + ' (https://first.test/root/ts//torznab/search/)'],
     [{data: {invalid: true}}, connect + ' (https://first.test/root/ts//torznab/search/)'],
+    [{data: [null]}, connect + ' (https://first.test/root/ts//torznab/search/)'],
+    [{data: [{Title: 42}]}, connect + ' (https://first.test/root/ts//torznab/search/)'],
     [{data: [row]}, 'empty_text', {torrents_filter: JSON.stringify({quality: ['4k']})}]
   ]) {
     const d = device({stored, reply: () => ({after: 10, ...response})});
@@ -391,11 +393,23 @@ test('timely empty, HTTP errors, invalid payload and filtered rows use distinct 
   }
 });
 
+test('a malformed search row tries the other TorrServer link', () => {
+  const d = device({
+    stored: {torrserver_url_two: 'https://second.test/root'},
+    reply: request => ({after: 10, data: request.host === 'first.test' ? [{}] : [row]})
+  });
+  const {screen} = d.enter();
+  d.time.tick(20);
+  assert.deepEqual(d.requests.map(request => request.host), ['first.test', 'second.test']);
+  assert.deepEqual(titles(screen), [row.Title]);
+});
+
 test('timeout settings display the current default and restore it after a numeric choice', () => {
   const d = device({reply: () => ({after: 10, data: []})});
   const settings = d.settings();
   assert.equal(settings.display(), 'Default (50 s)');
   assert.equal(settings.open().items.find(item => item.selected).value, 'default');
+  assert.equal(d.context.Storage.field('parse_timeout'), 15);
 
   settings.select('both', 'torrserver_search_type');
   assert.equal(settings.display(), 'Default (RuTor 15 s / Torznab 50 s)');
@@ -410,6 +424,8 @@ test('timeout settings display the current default and restore it after a numeri
   assert.deepEqual(d.requests.slice(-2).map(request => request.timeout), [30000, 30000]);
 
   settings.select('default');
+  assert.equal(d.items.parse_timeout, '');
+  assert.equal(d.context.Storage.get('parse_timeout', '15'), 15);
   assert.equal(settings.display(), 'Default (RuTor 15 s / Torznab 50 s)');
   const restored = d.update(next);
   assert.deepEqual(d.requests.slice(-2).map(request => request.timeout), [15000, 50000]);
@@ -494,6 +510,27 @@ for (const selected of ['one', 'two']) {
     assert.match(description(screen), /^torrent_error_connect/);
   });
 }
+
+test('explicit default ports and host case do not create a second search endpoint', () => {
+  for (const [scheme, port] of [['http', 80], ['https', 443]]) {
+    const d = device({
+      stored: {torrserver_url: `${scheme}://first.test/root/ts/`, torrserver_url_two: `${scheme}://FIRST.test:${port}/root`},
+      reply: () => ({after: 10, status: 502})
+    });
+    const {screen} = d.enter();
+    d.time.tick(20);
+    assert.deepEqual(d.requests.map(request => request.host), ['first.test']);
+    assert.match(description(screen), /^torrent_error_connect/);
+  }
+});
+
+test('a TorrServer hostname named ts stays in the search URL', () => {
+  const d = device({stored: {torrserver_url: 'https://ts//'}});
+  const {screen} = d.enter();
+  d.time.tick(10);
+  assert.deepEqual(d.requests.map(request => [request.host, request.path]), [['ts', '/torznab/search/']]);
+  assert.deepEqual(titles(screen), [row.Title]);
+});
 
 test('Both mode keeps provider precedence and reports an error if both providers fail', () => {
   const duplicate = device({
