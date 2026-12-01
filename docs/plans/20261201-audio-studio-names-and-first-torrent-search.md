@@ -30,8 +30,8 @@ Fix the first search for TorrServer with Jackett through Torznab. Verify the fix
 
 Files — `tests/settings-visibility.test.cjs`
 
-- [ ] Update the fixture to find the receiver used by the extracted full-card code. Keep the existing assertions.
-- [ ] Run the focused settings test and `node --test tests/*.test.cjs`. Commit the test-only repair separately.
+- [x] Update the fixture to find the receiver used by the extracted full-card code. Keep the existing assertions.
+- [x] Run the focused settings test and `node --test tests/*.test.cjs`. Commit the test-only repair separately.
 
 ### Task 2: Show studio names in the audio track menu
 

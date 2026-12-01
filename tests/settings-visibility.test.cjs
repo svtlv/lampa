@@ -15,7 +15,11 @@ const card = bundle.match(/  var Lgbt = (\{[\s\S]*?\n  \});/)[1];
 const fullStart = bundle.indexOf('          var key_tags = data.movie.keywords');
 const fullEnd = bundle.indexOf('          object.card = data.movie;', fullStart);
 assert.ok(fullStart > 0 && fullEnd > fullStart);
-const full = '(function (data) { ' + bundle.slice(fullStart, fullEnd) + '\nreturn null; })';
+const fullBody = bundle.slice(fullStart, fullEnd);
+const fullError = fullBody.match(/return ([\w$]+)\.emit\('error', \{\s*blocked: true,/);
+assert.ok(fullError, 'find the receiver for the full-card blocked error');
+const fullReceiver = fullError[1];
+const full = '(function (data) { ' + fullBody + '\nreturn null; })';
 const trigger = bundle.match(/  function trigger\(name, value_default\) \{[\s\S]*?\n  \}/)[0];
 const defaultRegistration = bundle.match(/  trigger\('lgbt_content_block', false\);/)[0];
 
@@ -44,7 +48,7 @@ function device({platform = 'webos', region = 'ru', preference, disabled = false
     Utils$1: {protocol: () => 'https://'},
     object$2: {cub_domain: 'cub.best'},
     Keys: {lgbt: ['gay theme']},
-    _this: {emit: (type, data) => ({type, ...data})},
+    [fullReceiver]: {emit: (type, data) => ({type, ...data})},
     Color: {circlePattern: () => 'pattern'},
     Template: {elem: () => ({style: {}})}
   });
