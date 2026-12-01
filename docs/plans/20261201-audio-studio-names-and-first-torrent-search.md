@@ -37,12 +37,12 @@ Files — `tests/settings-visibility.test.cjs`
 
 Files — `app.min.js`, `tests/player-audio-labels.test.cjs`, `docs/backlog/show-audio-track-studio-names.md`
 
-- [ ] Exercise the audio menu with tracks that share a language, channel count, and codec but have different studio names. Cover missing, blank, generic, and malformed metadata.
-- [ ] Prefer meaningful studio labels from the metadata that the current sources supply. Keep translation priority, `ignore_translate`, and the current source order. Use the existing language, channel count, and codec details when the metadata supplies no studio name.
-- [ ] Validate the FFprobe title before choosing it over the handler name. Test a valid studio handler with a blank, generic, or malformed title.
-- [ ] Test the audio menu with GStreamer’s actual track fields and label format. Show the studio title when valid. Keep the codec, channel count, and sample rate as fallback text.
-- [ ] Render metadata as text. Test markup, ampersands, and template tokens through the menu. Verify track order, selected state, and the selection callback after reopening the menu.
-- [ ] Run the focused tests, full Node suite, and ES5 gate. Remove the audio backlog file in the verified fix commit.
+- [x] Exercise the audio menu with tracks that share a language, channel count, and codec but have different studio names. Cover missing, blank, generic, and malformed metadata.
+- [x] Prefer meaningful studio labels from the metadata that the current sources supply. Keep translation priority, `ignore_translate`, and the current source order. Use the existing language, channel count, and codec details when the metadata supplies no studio name.
+- [x] Validate the FFprobe title before choosing it over the handler name. Test a valid studio handler with a blank, generic, or malformed title.
+- [x] Test the audio menu with GStreamer’s actual track fields and label format. Show the studio title when valid. Keep the codec, channel count, and sample rate as fallback text.
+- [x] Render metadata as text. Test markup, ampersands, and template tokens through the menu. Verify track order, selected state, and the selection callback after reopening the menu.
+- [x] Run the focused tests, full Node suite, and ES5 gate. Remove the audio backlog file in the verified fix commit.
 
 ### Task 3: Fix the first TorrServer search through Jackett
 
