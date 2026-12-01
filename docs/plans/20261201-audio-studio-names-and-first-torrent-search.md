@@ -75,9 +75,13 @@ Files — `.github/workflows/tests.yaml`, `tests/torrent-search.test.cjs`
 
 ### Task 5: Check documentation and report the evidence
 
-- [ ] Check the documented Torznab default, numeric overrides, and per-link fallback against the tests. Run the relevant documentation checks after edits.
-- [ ] Report the controlled first-search result, the faster Update result, and the remaining live checks. State that the controlled result verifies the client timeout mechanism.
-- [ ] Update `AGENTS.md` only if the implementation changes a project convention.
+- [x] Check the documented Torznab default, numeric overrides, and per-link fallback against the tests. Run the relevant documentation checks after edits.
+- [x] Report the controlled first-search result, the faster Update result, and the remaining live checks. State that the controlled result verifies the client timeout mechanism.
+- [x] Update `AGENTS.md` only if the implementation changes a project convention. The fixes follow the existing project conventions.
+
+The controlled browser and Android bridge tests verify the client timeout mechanism. With a 15-second timeout, the first card search showed a connection error in Torznab mode. In Both mode, the fast empty RuTor response led to the no-results screen. Update sent the same query and showed the result after two seconds. With the 50-second Torznab default, the first search showed the result after 40 seconds in both modes.
+
+The tests also verify the saved numeric override, one full timeout for each distinct link, and an empty response that completes on the first link. The documentation checks, all 787 Node tests, and the ES5 check passed. The live search and TV audio checks remain below.
 
 ## Post-Completion When a known failing title becomes available, compare the first card search and Update with the same query on the affected device. Record the mode, selected link, timeout, elapsed time, and response type. Live confirmation must establish whether the reported incident used the same timeout mechanism.
 

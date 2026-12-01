@@ -456,18 +456,30 @@ for (const android of [false, true]) {
   }
 }
 
-test('the default timeout applies to each Torznab attempt and stops after two distinct endpoints', () => {
-  const d = device({
-    stored: {torrserver_url_two: 'https://second.test/root'}, reply: () => ({after: 60000, data: [row]})
+for (const android of [false, true]) {
+  test('each distinct Torznab endpoint gets one full default timeout, Android=' + android, () => {
+    const d = device({
+      android, stored: {torrserver_url_two: 'https://second.test/root'}, reply: () => ({after: 60000, data: [row]})
+    });
+    const {screen} = d.enter();
+    d.time.tick(99999);
+    assert.equal(description(screen), undefined);
+    d.time.tick(1);
+    assert.deepEqual(d.requests.map(request => [request.began, request.timeout, request.timedOut]),
+      [[0, 50000, 50000], [50000, 50000, 100000]]);
+    assert.match(description(screen), /^torrent_error_connect/);
   });
-  const {screen} = d.enter();
-  d.time.tick(99999);
-  assert.equal(description(screen), undefined);
-  d.time.tick(1);
-  assert.deepEqual(d.requests.map(request => [request.began, request.timeout, request.timedOut]),
-    [[0, 50000, 50000], [50000, 50000, 100000]]);
-  assert.match(description(screen), /^torrent_error_connect/);
-});
+
+  test('an empty Torznab response completes the search on the first link, Android=' + android, () => {
+    const d = device({
+      android, stored: {torrserver_url_two: 'https://second.test/root'}, reply: () => ({after: 10, data: []})
+    });
+    const {screen} = d.enter();
+    d.time.tick(10);
+    assert.deepEqual(d.requests.map(request => request.host), ['first.test']);
+    assert.equal(description(screen), 'search_nofound');
+  });
+}
 
 for (const selected of ['one', 'two']) {
   test('a /ts suffix does not create a second search endpoint when link ' + selected + ' is selected', () => {

@@ -374,16 +374,22 @@ publishes no port and keeps no data. To use it, open the Jackett dashboard, set
 **FlareSolverr Max Timeout** and select **Apply server settings**. Then test the
 indexers that reported Cloudflare errors.
 
-In **Settings → Parser**, **Default** gives Torznab through TorrServer 50 seconds
-per attempt. RuTor and direct Jackett and Prowlarr searches get 15 seconds.
-In **Both** mode, each provider uses its own timeout. A numeric choice, including
-15 seconds, applies to every provider and both TorrServer links. Select
-**Default** to restore the provider timeouts. If a TorrServer search request
-fails, Lampa tries the other configured link once if it leads to a different
-search URL.
+In **Settings → Parser**, the **Default** timeout gives each Torznab request
+through TorrServer 50 seconds per attempt. RuTor and direct Jackett and Prowlarr
+searches get 15 seconds per attempt. **Both** mode uses 15 seconds for RuTor and
+50 seconds for Torznab. A numeric choice, including 15 seconds, applies to every
+provider and both TorrServer links. Select **Default** to restore the provider
+timeouts.
+
+After a failed TorrServer request, Lampa tries the other configured link once
+if it gives a different search URL. Lampa removes a trailing `/ts` before it
+compares the search URLs. Each attempt gets the full timeout for that provider.
 
 TorrServer MatriX.150 can return an empty HTTP 200 array when an upstream indexer
-fails and the search produces no results. Lampa then shows the no-results screen.
+fails and the search produces no results. Lampa accepts the empty array as a
+successful response. If the full search has no results, Lampa shows the
+no-results screen.
+[TorrServer indexer search](https://github.com/YouROK/TorrServer/blob/MatriX.150/server/torznab/torznab.go)
 [TorrServer search handler](https://github.com/YouROK/TorrServer/blob/MatriX.150/server/web/api/torznab.go)
 
 TorrServer settings changes require the **full settings object**, not a sparse
