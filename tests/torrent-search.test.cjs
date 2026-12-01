@@ -195,10 +195,12 @@ function device({android = false, mode = 'torznab', stored = {}, reserve = {}, r
   load(extract('  var ' + storageListener + ' = Subscribe', '  var Storage = {') + storage);
   load(['select', 'parserTimeoutDefaultLabel', 'bind', 'update$3', 'updateInfuseLaunchVisibility', 'isInfusePlayerSelected', 'field$1']
     .map(name => declaration(name)).join(''));
-  load(extract("  select('parser_torrent_type',", "  select('jackett_interview',"));
+  load(extract("  select('parser_torrent_type',", "  select('background_type',"));
+  load(extract("  select('jackett_url',", "  select('torrserver_url',"));
   load(extract("  select('torrserver_search_type',", "  select('subtitles_size',"));
   load(extract("  select('parse_timeout',", "  select('player_rewind',"));
-  load(['checkEmptyUrl', 'buildUrl$1', 'strToTime', 'sizeToBytes', 'bytesToSize', 'shortText', 'hash$2'].map(name => declaration(name)).join(''));
+  load(['checkEmptyUrl', 'buildUrl$1', 'addUrlComponent', 'strToTime', 'sizeToBytes', 'bytesToSize', 'shortText', 'hash$2']
+    .map(name => declaration(name)).join(''));
   load(extract('  var network$2 = new Request();', '  var Parser = ') + declaration('Parser', 'var') +
     extract('  var voices$1', '  /**\n   * Компонент "Torrents"'));
   load(declaration('component$i') + declaration('Filter') + extract('  var Emit = ', '\n  }();') + '\n  }();');
@@ -214,7 +216,8 @@ function device({android = false, mode = 'torznab', stored = {}, reserve = {}, r
     listener$3: context.Activity.listener, listener$1: context.Subscribe$2(),
     Component: {create: params => new context.component$i(params)},
     Utils$1: {
-      checkEmptyUrl: context.checkEmptyUrl, buildUrl: context.buildUrl$1, strToTime: context.strToTime,
+      checkEmptyUrl: context.checkEmptyUrl, buildUrl: context.buildUrl$1, addUrlComponent: context.addUrlComponent,
+      strToTime: context.strToTime,
       sizeToBytes: context.sizeToBytes, bytesToSize: context.bytesToSize, shortText: context.shortText, hash: context.hash$2,
       clearCard: value => value, cardImgBackgroundBlur() {}, parseTime: () => ({full: 'fixture date'})
     }
@@ -336,6 +339,42 @@ for (const android of [false, true]) {
   }
 }
 
+for (const [provider, path, queryKey, data] of [
+  ['jackett', '/api/v2.0/indexers/all/results', 'Query', {Results: []}],
+  ['prowlarr', '/api/v1/search', 'query', []]
+]) {
+  for (const android of [false, true]) {
+    test('direct ' + provider + ' defaults to 15 seconds and honors an override, Android=' + android, () => {
+      const base = 'https://parser.test';
+      const d = device({
+        android, stored: {parser_torrent_type: provider, [provider + '_url']: base},
+        reply: () => ({after: 15001, data})
+      });
+      const {screen} = d.enter();
+      assert.equal(d.requests.length, 1);
+      const [request] = d.requests;
+      assert.equal(request.path, path);
+      assert.equal(new URL(request.url).searchParams.get(queryKey), query);
+      assert.equal(request.timeout, 15000);
+      d.time.tick(14999);
+      assert.equal(description(screen), undefined);
+      d.time.tick(1);
+      assert.equal(request.timedOut, 15000);
+      assert.equal(description(screen), connect + ' (' + base + ')');
+
+      d.settings().select('30');
+      const updated = d.update(screen);
+      assert.equal(d.requests.length, 2);
+      assert.equal(d.requests[1].url, request.url);
+      assert.equal(d.requests[1].timeout, 30000);
+      d.time.tick(15000);
+      assert.equal(description(updated), undefined);
+      d.time.tick(1);
+      assert.equal(description(updated), 'search_nofound');
+    });
+  }
+}
+
 test('timely empty, HTTP errors, invalid payload and filtered rows use distinct screens', () => {
   for (const [response, expected, stored] of [
     [{data: []}, 'search_nofound'],
@@ -383,11 +422,13 @@ test('timeout settings display the current default and restore it after a numeri
   assert.equal(settings.display(), 'Default (15 s)');
 });
 
-test('an explicit numeric timeout in reserve storage applies to both providers', () => {
-  const d = device({mode: 'both', reserve: {parse_timeout: 60}});
+test('an unlisted numeric timeout in reserve storage applies to both providers', () => {
+  const d = device({mode: 'both', reserve: {parse_timeout: 45}});
   d.enter();
-  assert.deepEqual(d.requests.map(request => request.timeout), [60000, 60000]);
-  assert.equal(d.settings().display(), '60');
+  assert.deepEqual(d.requests.map(request => request.timeout), [45000, 45000]);
+  const settings = d.settings();
+  assert.equal(settings.display(), '45');
+  assert.equal(settings.open().items.find(item => item.selected).value, '45');
 });
 
 for (const android of [false, true]) {

@@ -67,11 +67,11 @@ The fixture verifies the client timeout mechanism. The reported incident still n
 
 Files — `.github/workflows/tests.yaml`, `tests/torrent-search.test.cjs`
 
-- [ ] Add `tests/player-audio-labels.test.cjs` and `tests/torrent-search.test.cjs` to the frontend CI job. Run the matching CI commands locally.
-- [ ] Add focused checks for the 15-second default in direct Jackett and Prowlarr searches. Run `node --test tests/*.test.cjs`.
-- [ ] Run `for script in svtlv/*.js app.min.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$script" || exit 1; done`.
-- [ ] Review V8 coverage where it maps the extracted code reliably. Use the focused tests to verify each changed behavior.
-- [ ] Check that each fix commit includes its tests. Check that the verified audio fix removes its backlog file. Check that the torrent fix removes its backlog file only if it meets Task 3’s verification criteria. Keep the torrent backlog file if the fix needs more evidence or a service change. Check that the Autopilot setup changes remain intact.
+- [x] Add `tests/player-audio-labels.test.cjs` and `tests/torrent-search.test.cjs` to the frontend CI job. Run the matching CI commands locally.
+- [x] Add focused checks for the 15-second default in direct Jackett and Prowlarr searches. Run `node --test tests/*.test.cjs`.
+- [x] Run `for script in svtlv/*.js app.min.js; do npx --yes acorn@8.14.0 --ecma5 --silent "$script" || exit 1; done`.
+- [x] Review V8 coverage where it maps the extracted code reliably. Use the focused tests to verify each changed behavior.
+- [x] Check that each fix commit includes its tests. Check that the verified audio fix removes its backlog file. Check that the torrent fix removes its backlog file only if it meets Task 3’s verification criteria. Keep the torrent backlog file if the fix needs more evidence or a service change. Check that the Autopilot setup changes remain intact.
 
 ### Task 5: Check documentation and report the evidence
 

@@ -86,6 +86,12 @@ jobs:
       - name: Test TorrServer playback lifecycle
         run: node --test tests/torrserver-playback.test.cjs
 
+      - name: Test audio track labels
+        run: node --test tests/player-audio-labels.test.cjs
+
+      - name: Test torrent search
+        run: node --test tests/torrent-search.test.cjs
+
   compose:
     name: Compose config
     runs-on: ubuntu-latest
