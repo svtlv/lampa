@@ -60,9 +60,10 @@ classifier_provider = typesafe
 #   bytes_per_token  estimated bytes per token, used to size routing requests. default: 3
 # the [classifier.<provider>] keys apply when classifier_provider selects <provider>.
 # api_key precedence: --api-key > non-empty AGROUTER_CLASSIFIER_API_KEY > local > global > embedded.
-# set classifier_provider in this file to change the active provider for this repository.
-# set the selected provider's api_key in the global config or use AGROUTER_CLASSIFIER_API_KEY.
-# never put a key in a local .agrouter/config that may be committed.
+# before using the classifier, uncomment classifier_provider and the selected [classifier.<provider>]
+# section with its api_key in the generated global config and enter your API key, or set
+# AGROUTER_CLASSIFIER_API_KEY in the environment. never put a key in a local .agrouter/config that
+# may be committed.
 #
 # routing request size, for both providers. agrouter cannot count tokens, so it estimates them from
 # bytes. request_tokens is the allowance of one routing request: the state plus all its questions.
