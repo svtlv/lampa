@@ -239,13 +239,30 @@ test('HLS, DASH, and native tracks retain source priority', () => {
   assert.deepEqual(m.open(), ['1 / Native Studio']);
 });
 
-test('HLS manifest translations keep the language for generic names', () => {
+test('HLS manifest translations fill missing details from native tracks', () => {
   const m = menu();
-  m.hls.audioTracks = [{id: 0, lang: 'ru', name: 'Audio 1'}, {id: 1, lang: 'ru', name: 'Studio Name'}];
+  m.hls.audioTracks = [
+    {id: 0, name: 'Audio 1'},
+    {id: 1, lang: 'en', name: 'Default'},
+    {id: 2, lang: 'ru', name: 'Studio Name'}
+  ];
+  m.context._video.audioTracks = [technical, {language: 'ru', extra: {channels: 6, fourCC: 'AAC'}}, technical];
+  m.context._hls = null;
   m.context.createParser('http://server/test.m3u8', {}, {translate: m.context.Option.updateTranslate, load() {}});
   m.manifestEvents.get('manifest')();
   m.context.loaded$4();
-  assert.deepEqual(m.open(), ['1 / ru', '2 / Studio Name']);
+  assert.deepEqual(m.open(), ['1 / ru / 2 Ch / EAC3', '2 / en / 6 Ch / AAC', '3 / Studio Name']);
+});
+
+test('audio translations retain the technical fields they supply', () => {
+  const m = menu();
+  m.context.Option.setTracks([technical, technical, technical]);
+  m.context.Option.setTranslates({tracks: [
+    {language: 'en', extra: {channels: 6, fourCC: ' '}},
+    {extra: {channels: 0, fourCC: 'AAC'}},
+    {name: 'ru'}
+  ]});
+  assert.deepEqual(m.open(), ['1 / en / 6 Ch / EAC3', '2 / ru / 2 Ch / AAC', '3 / ru / 2 Ch / EAC3']);
 });
 
 test('GStreamer uses the probe title or technical details in stream order', () => {

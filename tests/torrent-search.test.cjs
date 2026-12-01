@@ -393,14 +393,42 @@ test('timely empty, HTTP errors, invalid payload and filtered rows use distinct 
   }
 });
 
-test('a malformed search row tries the other TorrServer link', () => {
+test('a search with no usable rows tries the other TorrServer link', () => {
+  for (const invalid of [{}, {...row, Tracker: undefined}, {...row, Tracker: null}, {...row, Tracker: 42}]) {
+    const d = device({
+      stored: {torrserver_url_two: 'https://second.test/root'},
+      reply: request => ({after: 10, data: request.host === 'first.test' ? [invalid] : [row]})
+    });
+    const {screen} = d.enter();
+    d.time.tick(20);
+    assert.deepEqual(d.requests.map(request => request.host), ['first.test', 'second.test']);
+    assert.deepEqual(titles(screen), [row.Title]);
+  }
+});
+
+for (const mode of ['torznab', 'both']) {
+  test('mixed search rows keep usable results in ' + mode, () => {
+    const d = device({
+      mode,
+      stored: {torrserver_url_two: 'https://second.test/root'},
+      reply: request => ({after: 10, data: request.path === '/root/search/'
+        ? [] : [{...row, Title: ' '}, row, {...row, Tracker: null}]})
+    });
+    const {screen} = d.enter();
+    d.time.tick(10);
+    assert.deepEqual(titles(screen), [row.Title]);
+    assert.ok(d.requests.every(request => request.host === 'first.test'));
+  });
+}
+
+test('the tracker filter still matches a usable row in a mixed response', () => {
+  const other = {...row, Title: 'Other release', Tracker: 'Other tracker'};
   const d = device({
-    stored: {torrserver_url_two: 'https://second.test/root'},
-    reply: request => ({after: 10, data: request.host === 'first.test' ? [{}] : [row]})
+    stored: {torrents_filter: JSON.stringify({tracker: [row.Tracker]})},
+    reply: () => ({after: 10, data: [other, {...row, Tracker: 42}, row]})
   });
   const {screen} = d.enter();
-  d.time.tick(20);
-  assert.deepEqual(d.requests.map(request => request.host), ['first.test', 'second.test']);
+  d.time.tick(10);
   assert.deepEqual(titles(screen), [row.Title]);
 });
 
