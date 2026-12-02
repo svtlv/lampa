@@ -44,7 +44,7 @@ function run(t, options = {}) {
 }
 
 test('every deployment shell block, including the remote body, passes bash syntax checks', () => {
-  assert.equal(scripts.length, 12);
+  assert.equal(scripts.length, 11);
   for (const script of [...scripts, remote]) {
     const result = spawnSync('bash', ['-n'], {input: script, encoding: 'utf8'});
     assert.equal(result.status, 0, result.stderr);

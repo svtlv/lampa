@@ -40,7 +40,9 @@ available details such as the language, channel count, and codec.
 | `vender/` | Browser libraries loaded by `index.html` |
 | `svtlv/` | Fork-only ES5 Account sign-in and TorrServer membership add-ons, plus the storage-scope allowlist |
 | `Dockerfile` | Apache-based production image |
-| `devops/docker-compose.yaml` | Six-service stack: local web/API builds, PostgreSQL, and pinned TorrServer/Jackett/FlareSolverr images |
+| `devops/docker-compose.yaml` | Shared web, API and PostgreSQL settings |
+| `devops/docker-compose.override.yaml` | Local web and API builds |
+| `devops/docker-compose.server.yaml` | Published Lampa images, server network settings, TorrServer, Jackett and FlareSolverr |
 | `devops/.env.example` | Template for the local `devops/.env` (gitignored) |
 | `.github/workflows/tests.yaml` | Backend lint, tests and race, frontend Node checks and ES5 parsing, and a Compose config check on PRs and pushes to `svtlvtv` |
 | `.github/workflows/deploy-docker.yaml` | Manual Svtlv deployment workflow |
@@ -90,33 +92,18 @@ values replace the `{domain}` and `{PREFIX}` placeholders in `msx/start.json`.
 
 ### Docker Compose
 
-`devops/docker-compose.yaml` defines six services: `lampa-web` (the Apache
-image), `lampa-db` (PostgreSQL), `lampa-api` (the Go persistence service from
-`backend/`), `torrserver`, `jackett` and `flaresolverr`. The vendor images are pinned by release
-tag in the Compose file, which is the configuration source of truth.
-Compose builds `lampa-web:dev` and `lampa-api:dev` locally and reads its
-values from `devops/.env`, which is gitignored; `devops/.env.example` is the
-template. Compose interpolates every service even when only one is started, so the
-secrets must be set even for a web-only run; the placeholders from the template
-are enough for that. The file also attaches web/API and both vendor services to the
-external `svtlv_monitoring_external` network, which must exist:
+Compose loads `devops/docker-compose.yaml` and `devops/docker-compose.override.yaml` automatically.
+It builds `lampa-web:dev` and `lampa-api:dev` and starts them with PostgreSQL on the default Compose network.
+Compose reads the settings from `devops/.env`, which is gitignored. Use `devops/.env.example`
+as the template. Compose reads all required settings even when you start one service.
 
 ```bash
 cd devops
 cp .env.example .env                               # replace the placeholder secrets
-docker network create svtlv_monitoring_external    # once
-docker compose -p lampa up -d --build lampa-web lampa-api  # includes their DB dependency
+docker compose -p lampa up -d --build
 ```
 
-Use `-p lampa` so a local stack does not share Svtlv's `devops` project.
-Use the same project option on later Compose commands. Project names do not
-isolate this file's fixed container names, published ports or absolute bind paths.
-A full-stack `up` also starts TorrServer and Jackett against
-`/home/deploy/svtlvtv/torrserver/config`, `/home/deploy/svtlvtv/torrserver/cache` and
-`/home/deploy/svtlvtv/jackett/config` (container paths remain `/opt/ts/config`,
-`/opt/ts/torrents` and `/config`). Do not start a local full stack against production
-data. Use isolated names, ports and synthetic bind paths for a rehearsal; see
-[Operations](#operations) for persistent-data and shutdown precautions.
+Use the same Compose project name on later commands to use the same PostgreSQL volume.
 
 The API runs in the `Test` environment by default; see
 "Configuration" and "Local run" in [`backend/README.md`](backend/README.md),
@@ -201,25 +188,18 @@ The workflow performs the following operations:
 2. Builds `ghcr.io/<owner>/lampa-web` and `ghcr.io/<owner>/lampa-api` and publishes
    them to GitHub Container Registry (GHCR) with the branch, `<branch>-<sha>` and
    `latest` tags.
-3. Rewrites the Compose file for release: swaps `lampa-web:dev` / `lampa-api:dev`
-   for the `latest` GHCR images and strips the `build:` blocks with `sed`.
-   TorrServer and Jackett retain their pinned vendor images.
-4. Connects the GitHub-hosted runner to the server's tailnet and configures SSH.
-5. Copies the Compose file and a generated `.env` to `DEPLOY_DIR`.
-6. Logs the server in to GHCR, checks the Compose configuration, pulls the images,
-   stops the running containers and starts all five services with `docker-compose`.
-7. Prunes old images after `docker-compose up -d --no-build` succeeds.
+3. Connects the GitHub-hosted runner to the server's tailnet and configures SSH.
+4. Copies `docker-compose.yaml` and `docker-compose.server.yaml` from `devops/` to `DEPLOY_DIR`.
+   It writes `COMPOSE_FILE` and `LAMPA_IMAGE_BASE` to the server `.env` to select the files and published images.
+5. Logs the server in to GHCR and checks the Compose configuration. It pulls the images,
+   stops the running containers and starts all six services with `docker-compose`.
+6. Prunes old images after `docker-compose up -d --no-build` succeeds.
 
 The workflow does not poll container health. Compose still waits for a healthy
 database before starting the API. Use [Verify a deployment](#verify-a-deployment)
 to check the running stack.
 The workflow does not run the backend tests either; the **Tests** workflow (`tests.yaml`) gates PRs and pushes to
 `svtlvtv`, so merge only green changes before deploying.
-
-The Compose layout the `sed` strip depends on is described in the header comment of
-`devops/docker-compose.yaml`: each built service lists `image:` before its `build:`
-block, only `context:` and `args:` sit between `build:` and `dockerfile:`, and no
-other line, comments included, contains `build:`.
 
 ### Server prerequisites
 
@@ -291,6 +271,7 @@ existing persistent data:
 /home/deploy/svtlvtv/
 ├── .env
 ├── docker-compose.yaml
+├── docker-compose.server.yaml
 ├── torrserver/
 │   ├── config/
 │   └── cache/
@@ -298,8 +279,8 @@ existing persistent data:
     └── config/
 ```
 
-The generated `.env` file is set to mode `600`. It records `LAMPA_ENVIRONMENT`,
-the Keycloak client secret, the database password and the data key;
+The generated `.env` file is set to mode `600`. Its `COMPOSE_FILE` selects the shared file and server override.
+It also records `LAMPA_IMAGE_BASE`, `LAMPA_ENVIRONMENT`, the Keycloak client secret, the database password and the data key;
 SSH, Tailscale, and registry credentials are not written into it or into the
 application images. It sets no `COMPOSE_PROJECT_NAME`, so the project name stays
 the `DEPLOY_DIR` basename and container and volume names are stable across
@@ -350,8 +331,8 @@ or credentials in Git or shared logs. See [Operations](#operations) for safe cha
 
 ### Operations
 
-`devops/docker-compose.yaml` is authoritative for images, paths, ports and runtime
-settings. Keep `DEPLOY_DIR=/home/deploy/svtlvtv` and its project identity unchanged
+`devops/docker-compose.yaml` and `devops/docker-compose.server.yaml` define server images, paths, ports and runtime settings.
+Keep `DEPLOY_DIR=/home/deploy/svtlvtv` and its project identity unchanged
 so deployments reuse the `svtlvtv_lampa_db_data` database volume.
 
 | Persistent host directory | Container path | Application UID:GID |

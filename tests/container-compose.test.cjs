@@ -8,9 +8,13 @@ const {spawnSync} = require('node:child_process');
 const {test} = require('node:test');
 
 const root = path.join(__dirname, '..');
-const compose = fs.readFileSync(path.join(root, 'devops/docker-compose.yaml'), 'utf8');
+const baseCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.yaml'), 'utf8');
+const localCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.override.yaml'), 'utf8');
+const serverCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.server.yaml'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-docker.yaml'), 'utf8');
 const example = fs.readFileSync(path.join(root, 'devops/.env.example'), 'utf8');
+const serverExample = example +
+  '\nCOMPOSE_FILE=docker-compose.yaml:docker-compose.server.yaml\nLAMPA_IMAGE_BASE=ghcr.io/fixture/lampa\n';
 const pin = 'ghcr.io/yourok/torrserver:MatriX.150';
 const jackettPin = 'lscr.io/linuxserver/jackett:v0.24.3030-ls30';
 const flaresolverrPin = 'ghcr.io/flaresolverr/flaresolverr:v3.5.2';
@@ -18,21 +22,22 @@ const flaresolverrPin = 'ghcr.io/flaresolverr/flaresolverr:v3.5.2';
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   !/^(LAMPA_|COMPOSE_|DOCKER_DEFAULT_PLATFORM$)/.test(key)));
 
-function fixture(t, content = compose, dotenv = example) {
+function fixture(t, content = serverCompose, dotenv = serverExample) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lampa-compose-'));
   t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
-  fs.mkdirSync(path.join(dir, 'devops'));
-  fs.writeFileSync(path.join(dir, 'devops/docker-compose.yaml'), content);
-  fs.writeFileSync(path.join(dir, 'fixture.env'), dotenv);
+  const devops = path.join(dir, 'devops');
+  fs.mkdirSync(devops);
+  fs.writeFileSync(path.join(devops, 'docker-compose.yaml'), baseCompose);
+  fs.writeFileSync(path.join(devops, 'docker-compose.override.yaml'), localCompose);
+  fs.writeFileSync(path.join(devops, 'docker-compose.server.yaml'), content);
+  fs.writeFileSync(path.join(devops, '.env'), dotenv);
   return dir;
 }
 
 function render(dir) {
   return spawnSync('docker', ['compose', '--project-name', 'lampa-fixture',
-    '--project-directory', path.join(root, 'devops'),
-    '-f', path.join(dir, 'devops/docker-compose.yaml'),
-    '--env-file', path.join(dir, 'fixture.env'), 'config', '--format', 'json'],
-  {env, encoding: 'utf8', timeout: 15000});
+    'config', '--format', 'json'],
+  {cwd: path.join(dir, 'devops'), env, encoding: 'utf8', timeout: 15000});
 }
 
 function config(dir) {
@@ -49,6 +54,26 @@ function workflowScript(name) {
   assert.ok(script, 'workflow step must have a shell script: ' + name);
   return script.replace(/^          /gm, '');
 }
+
+test('the local default builds web and API and runs only their PostgreSQL dependency', t => {
+  const dir = fixture(t, serverCompose, example);
+  const model = config(dir);
+  assert.deepEqual(Object.keys(model.services).sort(), ['lampa-api', 'lampa-db', 'lampa-web']);
+  assert.deepEqual(Object.keys(model.networks), ['default']);
+  for (const service of Object.values(model.services)) assert.equal(service.container_name, undefined);
+  const web = model.services['lampa-web'];
+  const api = model.services['lampa-api'];
+  assert.equal(web.image, 'lampa-web:dev');
+  assert.equal(web.build.context, fs.realpathSync(dir));
+  assert.deepEqual(web.build.args, {domain: 'localhost:8092', prefix: 'http://'});
+  assert.equal(web.ports[0].published, '8092');
+  assert.equal(api.image, 'lampa-api:dev');
+  assert.equal(api.build.context, path.join(fs.realpathSync(dir), 'backend'));
+  assert.equal(api.depends_on['lampa-db'].condition, 'service_healthy');
+  const {container_name, ...serverDatabase} = config(fixture(t)).services['lampa-db'];
+  assert.equal(container_name, 'svtlvtv_lampa_db');
+  assert.deepEqual(model.services['lampa-db'], serverDatabase);
+});
 
 test('PostgreSQL publishes port 5434 on host interfaces for Hermes', t => {
   const database = config(fixture(t)).services['lampa-db'];
@@ -170,7 +195,7 @@ test('FlareSolverr is pinned, private to the default network and reachable by it
 });
 
 test('Compose rejects an invalid Jackett port mapping', t => {
-  const result = render(fixture(t, compose.replace('9117:9117/tcp', 'invalid:9117/tcp')));
+  const result = render(fixture(t, serverCompose.replace('9117:9117/tcp', 'invalid:9117/tcp')));
   assert.ifError(result.error);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /port/i);
@@ -178,8 +203,8 @@ test('Compose rejects an invalid Jackett port mapping', t => {
 
 for (const environment of ['Test', 'Production', '']) {
   test('Compose preserves the API environment and vendor service: ' + (environment || 'default'), t => {
-    const dotenv = example.replace(/^LAMPA_ENVIRONMENT=.*$/m, environment ? 'LAMPA_ENVIRONMENT=' + environment : '');
-    const model = config(fixture(t, compose, dotenv));
+    const dotenv = serverExample.replace(/^LAMPA_ENVIRONMENT=.*$/m, environment ? 'LAMPA_ENVIRONMENT=' + environment : '');
+    const model = config(fixture(t, serverCompose, dotenv));
     assert.equal(model.services['lampa-api'].environment.LAMPA_ENVIRONMENT, environment || 'Test');
     assert.equal(model.services.torrserver.image, pin);
     assert.equal(model.services.jackett.image, jackettPin);
@@ -190,46 +215,46 @@ for (const environment of ['Test', 'Production', '']) {
 for (const key of ['LAMPA_DB_PASSWORD', 'LAMPA_API_DATA_KEY', 'LAMPA_KEYCLOAK_CLIENT_SECRET']) {
   for (const empty of [false, true]) {
     test('Compose rejects ' + (empty ? 'empty ' : 'missing ') + key, t => {
-      const dotenv = example.replace(new RegExp('^' + key + '=.*$', 'm'), empty ? key + '=' : '');
-      const result = render(fixture(t, compose, dotenv));
-      assert.ifError(result.error);
-      assert.notEqual(result.status, 0);
-      assert.ok(result.stderr.includes(key), result.stderr);
+      for (const envFile of [example, serverExample]) {
+        const dotenv = envFile.replace(new RegExp('^' + key + '=.*$', 'm'), empty ? key + '=' : '');
+        const result = render(fixture(t, serverCompose, dotenv));
+        assert.ifError(result.error);
+        assert.notEqual(result.status, 0);
+        assert.ok(result.stderr.includes(key), result.stderr);
+      }
     });
   }
 }
 
 test('Compose rejects an invalid TorrServer port mapping', t => {
-  const result = render(fixture(t, compose.replace('8090:8090/tcp', 'invalid:8090/tcp')));
+  const result = render(fixture(t, serverCompose.replace('8090:8090/tcp', 'invalid:8090/tcp')));
   assert.ifError(result.error);
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /port/i);
 });
 
-test('the actual release transformation keeps vendor services intact and rewrites only local images', t => {
+test('the server file uses the published application images from the workflow environment', t => {
   const dir = fixture(t);
-  const before = config(dir);
-  const script = workflowScript('Prepare docker-compose for release');
-  const syntax = spawnSync('bash', ['-n'], {input: script, encoding: 'utf8'});
-  assert.equal(syntax.status, 0, syntax.stderr);
-  // The release runner uses GNU sed; BSD sed needs an explicit empty backup suffix.
-  const localScript = process.platform === 'darwin' ? script.replace(/sed -i /g, "sed -i '' ") : script;
-  const transformed = spawnSync('bash', ['-eu', '-c', localScript], {
-    cwd: dir, env: {...env, REGISTRY: 'ghcr.io', IMAGE_PREFIX: 'fixture/lampa'},
+  const prepared = spawnSync('bash', ['-eu', '-c', workflowScript('Prepare deployment env')], {
+    cwd: dir, env: {...env, REGISTRY: 'ghcr.io', IMAGE_PREFIX: 'fixture/lampa', ENVIRONMENT: 'Production',
+      LAMPA_DB_PASSWORD: 'fixture-db', LAMPA_API_DATA_KEY: Buffer.alloc(32).toString('base64'),
+      LAMPA_KEYCLOAK_CLIENT_SECRET: 'fixture-secret'},
     encoding: 'utf8', timeout: 15000
   });
-  assert.equal(transformed.status, 0, transformed.stderr);
-  const after = config(dir);
-  assert.deepEqual(after.services.torrserver, before.services.torrserver);
-  assert.deepEqual(after.services.jackett, before.services.jackett);
-  assert.deepEqual(after.services.flaresolverr, before.services.flaresolverr);
-  assert.deepEqual(after.networks, before.networks);
-  assert.deepEqual(after.volumes, before.volumes);
+  assert.ifError(prepared.error);
+  assert.equal(prepared.status, 0, prepared.stderr);
+  fs.renameSync(path.join(dir, 'deploy.env'), path.join(dir, 'devops/.env'));
+  const {services} = config(dir);
+  assert.deepEqual(Object.keys(services).sort(),
+    ['flaresolverr', 'jackett', 'lampa-api', 'lampa-db', 'lampa-web', 'torrserver']);
+  assert.equal(services['lampa-api'].environment.LAMPA_ENVIRONMENT, 'Production');
   for (const service of ['web', 'api']) {
-    assert.equal(after.services['lampa-' + service].build, undefined);
-    assert.equal(after.services['lampa-' + service].image, 'ghcr.io/fixture/lampa-' + service + ':latest');
+    assert.equal(services['lampa-' + service].build, undefined);
+    assert.equal(services['lampa-' + service].image, 'ghcr.io/fixture/lampa-' + service + ':latest');
   }
-  assert.equal(after.services['lampa-db'].image, before.services['lampa-db'].image);
+  const copy = workflowScript('Copy deployment files to server');
+  assert.match(copy, /scp devops\/docker-compose\.yaml \\\n\s+"\$SSH_TARGET:\$\{DEPLOY_DIR\}\/docker-compose\.yaml\.next"/);
+  assert.match(copy, /scp devops\/docker-compose\.server\.yaml \\\n\s+"\$SSH_TARGET:\$\{DEPLOY_DIR\}\/docker-compose\.server\.yaml\.next"/);
 });
 
 test('deployment validation accepts safe fixtures and rejects malformed secret inputs', () => {

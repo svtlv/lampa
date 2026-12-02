@@ -17,10 +17,9 @@ and receives neither its URL nor its credentials through the membership routes.
 
 ## Playback and containers
 
-TorrServer and Jackett are managed by the same Compose stack as the API. Each
-deployment can interrupt playback and search. The root [README Operations](../README.md#operations)
-is the maintained reference for persistent data, backups and shutdown/settings
-caveats; the Compose file is authoritative for images, paths, ports and runtime settings.
+The server Compose stack runs the API with TorrServer, Jackett and FlareSolverr.
+Each deployment can interrupt playback and search. For persistent data, backups and shutdown, see
+[README Operations](../README.md#operations).
 
 My Torrents unions membership for both configured URLs, filtered by the active
 server's live list. Removal clears only this user's membership under both IDs;
@@ -95,7 +94,7 @@ The environment comes from `LAMPA_ENVIRONMENT`:
 
 | Environment | Where it runs |
 | --- | --- |
-| `Test` (default when unset) | containers from `devops/docker-compose.yaml` |
+| `Test` (default when unset) | containers from the local Compose setup |
 | `Production` | containers; only the deploy workflow's `environment` input selects it |
 | `Development` | a local `go run` against the DB published on `localhost:5434`; inside a container it cannot reach the DB |
 
@@ -220,24 +219,18 @@ WSL `git` cannot resolve this worktree's Windows `.git` path, so `make build` in
 
 ## Local run
 
-`devops/docker-compose.yaml` builds both images locally (`lampa-web:dev`, `lampa-api:dev`) and
-reads `devops/.env` (gitignored). Test is the default environment:
+Compose loads `devops/docker-compose.yaml` and `devops/docker-compose.override.yaml` automatically.
+It builds the web and API images and starts them with PostgreSQL. Test is the default environment in `devops/.env`.
 
 ```sh
 cd devops
 cp .env.example .env                               # then replace the placeholder secrets
-docker network create svtlv_monitoring_external    # once
-docker compose -p lampa up -d --build lampa-web lampa-api
+docker compose -p lampa up -d --build
 ```
 
-This local command starts web/API and their DB dependency only. A full-stack
-`up` also starts the fixed-name vendor services using their absolute destination
-data binds under `/home/deploy/svtlvtv/torrserver/` and `/home/deploy/svtlvtv/jackett/`; use the
-runbook for adoption, or isolated synthetic paths/names/ports for a rehearsal.
-
 The API is not published: reach it through the web container's proxy, for example
-`curl http://localhost:8092/api/v1/session` → `{"authenticated":false}`. Health stays
-container-internal: `docker exec svtlvtv_lampa_api curl -s http://localhost:8081/health`.
+`curl http://localhost:8092/api/v1/session` → `{"authenticated":false}`. To check API health,
+run `docker compose -p lampa exec lampa-api curl -fsS http://localhost:8081/health` from `devops/`.
 
 For Development, start only the DB and run the binary on the host; the base settings already
 point at `localhost:5434`. The database is also published on the host's other
@@ -579,7 +572,7 @@ and torrent membership need the database. The critical database check probes bot
 ## CI and deployment
 
 `.github/workflows/tests.yaml` runs lint, `make test` and `make race` (with
-`LAMPA_API_REQUIRE_DOCKER=1`), a compose `config` check against `devops/.env.example` and an
+`LAMPA_API_REQUIRE_DOCKER=1`), local and server Compose checks, and an
 ES5 syntax parse of the `svtlv/*.js` add-ons (pinned `acorn@8.14.0 --ecma5`) on every PR and on
 pushes to `svtlvtv`. The frontend job also runs account-state, account-sync and ownership runtime tests,
 including documentation checks against the routes, migration SQL and scope inventory.
@@ -590,11 +583,11 @@ server `.env` as `LAMPA_ENVIRONMENT`; Development fails the `prepare` job, since
 for a local `go run`. The public URL and Keycloak Authority come from the selected appsettings
 files. `LAMPA_KEYCLOAK_CLIENT_SECRET` remains a required secret. The release publishes web as
 `8092:80` on all host interfaces, preserving LAN and Tailscale access. It builds `ghcr.io/<owner>/lampa-web` and
-`ghcr.io/<owner>/lampa-api` (branch, `<branch>-<sha>` and `latest` tags), swaps the `:dev`
-images for `:latest`, strips the `build:` blocks with `sed`, and deploys over Tailscale + SSH.
+`ghcr.io/<owner>/lampa-api` (branch, `<branch>-<sha>` and `latest` tags). It copies the base and
+server override over Tailscale and SSH. The server `.env` uses `COMPOSE_FILE` to select both files
+and `LAMPA_IMAGE_BASE` to select the published `:latest` images.
 After `docker-compose up -d --no-build` succeeds, it prunes old images without
 polling container health. Verify readiness manually using the migration runbook.
-Vendor pins remain unchanged by the release transformation. It does not run the tests
-(same as Svtlv); `tests.yaml` is the gate.
+`tests.yaml` runs the tests on pull requests and pushes to `svtlvtv`.
 
 There are no rollback inputs: roll back by reverting the commit and dispatching again.

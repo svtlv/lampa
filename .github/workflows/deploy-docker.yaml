@@ -230,22 +230,6 @@ jobs:
           install -d -m 700 ~/.ssh
           ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts
 
-      # the layout rules this relies on are in the header comment of devops/docker-compose.yaml
-      - name: Prepare docker-compose for release
-        shell: bash
-        run: |
-          set -euo pipefail
-          IMAGE_BASE="${REGISTRY}/${IMAGE_PREFIX}"
-          sed -i \
-            -e "s|image: lampa-web:dev|image: ${IMAGE_BASE}-web:latest|g" \
-            -e "s|image: lampa-api:dev|image: ${IMAGE_BASE}-api:latest|g" \
-            devops/docker-compose.yaml
-          sed -i '/build:/,/dockerfile:/d' devops/docker-compose.yaml
-
-          echo "::group::Modified docker-compose.yaml"
-          cat devops/docker-compose.yaml
-          echo "::endgroup::"
-
       - name: Prepare deployment env
         shell: bash
         env:
@@ -259,6 +243,8 @@ jobs:
           # no COMPOSE_PROJECT_NAME: the project stays the DEPLOY_DIR basename, so volume and
           # container names are stable across deploys
           {
+            printf '%s\n' 'COMPOSE_FILE=docker-compose.yaml:docker-compose.server.yaml'
+            printf 'LAMPA_IMAGE_BASE=%s/%s\n' "$REGISTRY" "$IMAGE_PREFIX"
             printf 'LAMPA_ENVIRONMENT=%s\n' "$ENVIRONMENT"
             printf 'LAMPA_DB_PASSWORD=%s\n' "$LAMPA_DB_PASSWORD"
             printf 'LAMPA_API_DATA_KEY=%s\n' "$LAMPA_API_DATA_KEY"
@@ -276,9 +262,15 @@ jobs:
           ssh "$SSH_TARGET" "mkdir -p '${DEPLOY_DIR}'"
           scp devops/docker-compose.yaml \
             "$SSH_TARGET:${DEPLOY_DIR}/docker-compose.yaml.next"
+          scp devops/docker-compose.server.yaml \
+            "$SSH_TARGET:${DEPLOY_DIR}/docker-compose.server.yaml.next"
           scp deploy.env "$SSH_TARGET:${DEPLOY_DIR}/.env.next"
           # shellcheck disable=SC2029 # validated values expand on the runner on purpose
-          ssh "$SSH_TARGET" "chmod 600 '${DEPLOY_DIR}/.env.next' && mv '${DEPLOY_DIR}/docker-compose.yaml.next' '${DEPLOY_DIR}/docker-compose.yaml' && mv '${DEPLOY_DIR}/.env.next' '${DEPLOY_DIR}/.env' && chmod 600 '${DEPLOY_DIR}/.env'"
+          ssh "$SSH_TARGET" "cd '${DEPLOY_DIR}' &&
+            chmod 600 .env.next &&
+            mv docker-compose.server.yaml.next docker-compose.server.yaml &&
+            mv docker-compose.yaml.next docker-compose.yaml &&
+            mv .env.next .env"
 
       - name: Log in to registry on server
         shell: bash

@@ -103,12 +103,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # keeps .env.example in step with the compose file; the runner has compose v2 only,
-      # so the server's v1 is first checked by a real deploy
-      - name: Validate compose file
-        run: docker compose -f devops/docker-compose.yaml --env-file devops/.env.example config --quiet
+      # use local override discovery; the tests also use the workflow's server .env
+      - name: Validate local Compose file
+        working-directory: devops
+        run: docker compose --env-file .env.example config --quiet
 
-      - name: Test service contracts and release rendering
+      - name: Test local and server service contracts
         run: node --test tests/container-compose.test.cjs tests/deployment-workflow.test.cjs tests/operations-docs.test.cjs
 
       - name: Test read-only playback measurement fixtures
