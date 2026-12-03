@@ -7705,6 +7705,14 @@ body.selectbox--open .selectbox__layer {
   opacity: 0.7;
   line-height: 1.4;
 }
+.selectbox-item--audio .selectbox-item__title {
+  font-weight: 500;
+  word-wrap: break-word;
+}
+.selectbox-item--audio .selectbox-item__subtitle {
+  opacity: 0.85;
+  word-wrap: break-word;
+}
 .selectbox-item__checkbox {
   width: 1.4em;
   height: 1.4em;
