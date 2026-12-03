@@ -200,6 +200,7 @@ function menu({language = 'en', files = {}} = {}) {
     },
     open() { controls.get('tracks').enter(); return this.labels(); },
     labels: () => rows.map(row => row.find('.selectbox-item__title').readText()),
+    details: () => rows.map(row => row.find('.selectbox-item__subtitle').readText()),
     close() { context.Select.hide(); focused = 'player_panel'; },
     focus: () => focused,
     selected: () => rows.map(row => row.hasClass('selected'))
@@ -273,16 +274,18 @@ test('a TorrServer title lookup uses the playing file and updates the open menu 
   const external = m.context.externalItem({title: 'Extra.mka', format: 'aac'}, 'http://server');
   m.load({...directTorrent}, [first, second, external]);
   assert.equal(m.requests.size, 0);
-  assert.deepEqual(m.open(), ['1 / Russian / 2 Ch / Dolby Digital', '2 / Russian / 2 Ch / Dolby Digital', '3 / [ext] Extra']);
+  assert.deepEqual(m.open(), ['1. Russian', '2. Russian', '3. Extra']);
+  assert.deepEqual(m.details(), ['Dolby Digital · 2 Ch', 'Dolby Digital · 2 Ch', 'AAC · [ext]']);
 
   const response = m.requests.get('http://backup/ts/ffp/hash/2');
   response({streams: [{index: 0, codec_type: 'video'}, audioStream(1, 'Studio One'), audioStream(2, 'Studio Two'),
     {index: 3, codec_type: 'attachment'}]});
-  assert.deepEqual(m.labels(), ['1 / Studio One', '2 / Studio Two', '3 / [ext] Extra']);
+  assert.deepEqual(m.labels(), ['1. Studio One', '2. Studio Two', '3. Extra']);
+  assert.deepEqual(m.details(), ['Russian · Dolby Digital · 2 Ch', 'Russian · Dolby Digital · 2 Ch', 'AAC · [ext]']);
   assert.deepEqual(m.selected(), [true, false, false]);
   m.rows[1].enter();
   assert.deepEqual(m.selections, [['AUDIO', 2]]);
-  assert.equal(m.open()[1], '2 / Studio Two');
+  assert.equal(m.open()[1], '2. Studio Two');
   assert.equal(m.requests.size, 1);
 });
 
@@ -290,12 +293,13 @@ test('a direct MKV uses file titles without TorrServer and matches tracks that t
   const url = 'https://media.example/movie.mkv';
   const m = menu({files: {[url]: mkvFile()}});
   m.load({url}, [{...unnamed(), language: 'en'}, unnamed()]);
-  assert.deepEqual(m.open(), ['1 / English / 2 Ch / Dolby Digital', '2 / Russian / 2 Ch / Dolby Digital']);
+  assert.deepEqual(m.open(), ['1. English', '2. Russian']);
   assert.equal(m.requests.size, 0);
   m.rangeRequests[0].reply();
   assert.equal(m.rangeRequests.length, 2);
   m.rangeRequests[1].reply();
-  assert.deepEqual(m.labels(), ['1 / Second title', '2 / Русская студия']);
+  assert.deepEqual(m.labels(), ['1. Second title', '2. Русская студия']);
+  assert.deepEqual(m.details(), ['English · Dolby Digital · 2 Ch', 'Russian · Dolby Digital · 2 Ch']);
 });
 
 test('a direct MP4 skips the media payload and matches identical tracks by their in-band IDs', () => {
@@ -308,7 +312,7 @@ test('a direct MP4 skips the media payload and matches identical tracks by their
   m.rangeRequests[0].reply();
   assert.equal(m.rangeRequests[1].range.split('-')[0], 'bytes=' + prefix.length);
   m.rangeRequests[1].reply();
-  assert.deepEqual(m.labels(), ['1 / Studio Two', '2 / Studio One']);
+  assert.deepEqual(m.labels(), ['1. Studio Two', '2. Studio One']);
 });
 
 test('an ambiguous or incompatible probe keeps the native labels', () => {
@@ -316,7 +320,8 @@ test('an ambiguous or incompatible probe keeps the native labels', () => {
   m.load({...directTorrent}, [unnamed(), unnamed()]);
   m.open();
   m.requests.get('http://backup/ts/ffp/hash/2')({streams: [audioStream(1, 'Studio One'), audioStream(2, 'Studio Two')]});
-  assert.deepEqual(m.labels(), ['1 / Russian / 2 Ch / Dolby Digital', '2 / Russian / 2 Ch / Dolby Digital']);
+  assert.deepEqual(m.labels(), ['1. Russian', '2. Russian']);
+  assert.deepEqual(m.details(), ['Dolby Digital · 2 Ch', 'Dolby Digital · 2 Ch']);
 });
 
 test('a server that ignores the range keeps the fallback and does not download the file', () => {
@@ -326,7 +331,8 @@ test('a server that ignores the range keeps the fallback and does not download t
   m.open();
   m.rangeRequests[0].reply({ignoreRange: true});
   assert.equal(m.rangeRequests[0].aborted, true);
-  assert.deepEqual(m.labels(), ['1 / Russian / 2 Ch / Dolby Digital']);
+  assert.deepEqual(m.labels(), ['1. Russian']);
+  assert.deepEqual(m.details(), ['Dolby Digital · 2 Ch']);
   m.close();
   m.open();
   assert.equal(m.rangeRequests.length, 1);
@@ -339,7 +345,7 @@ test('an unavailable TorrServer probe can read titles from the stream itself', (
   m.failures.get('http://backup/ts/ffp/hash/2')();
   m.rangeRequests[0].reply();
   m.rangeRequests[1].reply();
-  assert.deepEqual(m.labels(), ['1 / Second title', '2 / Русская студия']);
+  assert.deepEqual(m.labels(), ['1. Second title', '2. Русская студия']);
 });
 
 test('source replacement aborts a file read and discards a delayed TorrServer response', () => {
@@ -351,17 +357,33 @@ test('source replacement aborts a file read and discards a delayed TorrServer re
   m.load({url: 'https://media.example/movie.mkv'}, [unnamed()]);
   m.open();
   retired({streams: [audioStream(0, 'Previous movie')]});
-  assert.deepEqual(m.labels(), ['1 / Russian / 2 Ch / Dolby Digital']);
+  assert.deepEqual(m.labels(), ['1. Russian']);
   m.context.Option.destroy();
   assert.equal(m.rangeRequests[0].aborted, true);
 });
 
-test('native and plugin titles bypass the file probe', () => {
+test('native and plugin titles with codec details bypass the file probe', () => {
   const m = menu();
   m.load({url: 'https://media.example/movie.mkv', translate: {tracks: [null, {name: 'Plugin Studio'}]}},
-    [{extra: {title: 'Native Studio'}}, unnamed()]);
-  assert.deepEqual(m.open(), ['1 / Native Studio', '2 / Plugin Studio']);
+    [{extra: {title: 'Native Studio', fourCC: 'ac3'}}, unnamed()]);
+  assert.deepEqual(m.open(), ['1. Native Studio', '2. Plugin Studio']);
+  assert.deepEqual(m.details(), ['Dolby Digital', 'Russian · Dolby Digital · 2 Ch']);
   assert.equal(m.requests.size + m.rangeRequests.length, 0);
+});
+
+test('a named track can fill in a missing codec and channels while the menu is open', () => {
+  const url = 'https://media.example/movie.mkv';
+  const m = menu({files: {[url]: mkvFile()}});
+  m.load({url}, [{label: 'HDrezka Studio', id: '7', kind: 'main'}]);
+  assert.deepEqual(m.open(), ['1. HDrezka Studio']);
+  const row = m.rows[0];
+  assert.equal(row.find('.selectbox-item__subtitle').hasClass('hide'), true);
+  m.rangeRequests[0].reply();
+  m.rangeRequests[1].reply();
+  assert.equal(m.rows[0], row);
+  assert.deepEqual(m.labels(), ['1. HDrezka Studio']);
+  assert.deepEqual(m.details(), ['Russian · Dolby Digital · 2 Ch']);
+  assert.equal(row.find('.selectbox-item__subtitle').hasClass('hide'), false);
 });
 
 test('the audio menu distinguishes studios and falls back for empty or generic fields', () => {
@@ -377,8 +399,7 @@ test('the audio menu distinguishes studios and falls back for empty or generic f
     {...technical, label: '2x2'}
   ]);
   assert.deepEqual(m.open(), [
-    '1 / HDrezka Studio', '2 / LostFilm', '3 / Russian / 2 Ch / Dolby Digital+', '4 / Russian / 2 Ch / Dolby Digital+',
-    '5 / Russian / 2 Ch / Dolby Digital+', '6 / Russian / 2 Ch / Dolby Digital+', '7 / Russian / 2 Ch / Dolby Digital+', '8 / 2x2'
+    '1. HDrezka Studio', '2. LostFilm', '3. Russian', '4. Russian', '5. Russian', '6. Russian', '7. Russian', '8. 2x2'
   ]);
 });
 
@@ -399,9 +420,10 @@ test('translations take priority and missing studio names use playback metadata'
     {language: 'en', extra: {channels: 6, fourCC: 'AAC'}}
   ]});
   assert.deepEqual(m.open(), [
-    '1 / Translated studio', '2 / Original name', '3 / No translation',
-    '4 / Original fourth label', '5 / English / 6 Ch / AAC'
+    '1. Translated studio', '2. Original name', '3. No translation', '4. Original fourth label', '5. English'
   ]);
+  assert.deepEqual(m.details(), ['English · Dolby Digital+ · 2 Ch', 'Russian · Dolby Digital+ · 2 Ch',
+    'Russian · Dolby Digital+ · 2 Ch', 'English · Dolby Digital+ · 2 Ch', 'AAC · 6 Ch']);
 });
 
 test('FFprobe uses a valid title before a handler and ignores invalid titles', () => {
@@ -420,9 +442,11 @@ test('FFprobe uses a valid title before a handler and ignores invalid titles', (
   m.context._video.audioTracks = Array.from({length: 7}, () => ({}));
   m.context.loaded$4();
   assert.deepEqual(m.open(), [
-    '1 / Title Studio', '2 / Blank Title Studio', '3 / Generic Title Studio',
-    '4 / Malformed Title Studio', '5 / Language Title Studio', '6 / Localized Title Studio', '7 / Русский / 2 Ch / Dolby Digital+'
+    '1. Title Studio', '2. Blank Title Studio', '3. Generic Title Studio',
+    '4. Malformed Title Studio', '5. Language Title Studio', '6. Localized Title Studio', '7. Русский'
   ]);
+  assert.equal(m.details()[0], 'Русский · Dolby Digital+ · 2 Ch');
+  assert.equal(m.details()[6], 'Dolby Digital+ · 2 Ch');
 });
 
 test('HLS, DASH, and native tracks retain source priority', () => {
@@ -431,25 +455,26 @@ test('HLS, DASH, and native tracks retain source priority', () => {
   const dashTrack = () => ({lang: 'ru', labels: [null, {lang: 'ru', text: 'ru'}, {lang: 'ru', text: 'DASH Studio'}]});
   m.context._video.audioTracks = native;
   m.dash.tracks = [dashTrack()];
-  m.hls.audioTracks = [{id: 0, lang: 'ru', name: 'HLS Studio'}];
+  m.hls.audioTracks = [{id: 0, lang: 'ru', name: 'HLS Studio', audioCodec: 'mp4a.40.2'}];
 
   m.context.loaded$4();
-  assert.deepEqual(m.open(), ['1 / HLS Studio']);
+  assert.deepEqual(m.open(), ['1. HLS Studio']);
+  assert.deepEqual(m.details(), ['Russian · AAC-LC']);
   m.close();
   m.hls.audioTracks = [{id: 0, lang: 'ru', name: 'Audio 1'}];
   m.dash.tracks = [dashTrack()];
   m.context.loaded$4();
-  assert.deepEqual(m.open(), ['1 / Russian']);
+  assert.deepEqual(m.open(), ['1. Russian']);
   m.close();
   m.hls.audioTracks = [];
   m.dash.tracks = [dashTrack()];
   m.context.loaded$4();
-  assert.deepEqual(m.open(), ['1 / DASH Studio']);
+  assert.deepEqual(m.open(), ['1. DASH Studio']);
   m.rows[0].enter();
   assert.equal(m.dash.current, m.dash.tracks[0]);
   m.dash.tracks = [];
   m.context.loaded$4();
-  assert.deepEqual(m.open(), ['1 / Native Studio']);
+  assert.deepEqual(m.open(), ['1. Native Studio']);
 });
 
 test('HLS manifest translations fill missing details from native tracks', () => {
@@ -464,7 +489,8 @@ test('HLS manifest translations fill missing details from native tracks', () => 
   m.context.createParser('http://server/test.m3u8', {}, {translate: m.context.Option.updateTranslate, load() {}});
   m.manifestEvents.get('manifest')();
   m.context.loaded$4();
-  assert.deepEqual(m.open(), ['1 / Russian / 2 Ch / Dolby Digital+', '2 / English / 6 Ch / AAC', '3 / Studio Name']);
+  assert.deepEqual(m.open(), ['1. Russian', '2. English', '3. Studio Name']);
+  assert.deepEqual(m.details(), ['Dolby Digital+ · 2 Ch', 'AAC · 6 Ch', 'Russian · Dolby Digital+ · 2 Ch']);
 });
 
 test('audio translations retain the technical fields they supply', () => {
@@ -475,7 +501,8 @@ test('audio translations retain the technical fields they supply', () => {
     {extra: {channels: 0, fourCC: 'AAC'}},
     {name: 'ru'}
   ]});
-  assert.deepEqual(m.open(), ['1 / English / 6 Ch / Dolby Digital+', '2 / Russian / 2 Ch / AAC', '3 / Russian / 2 Ch / Dolby Digital+']);
+  assert.deepEqual(m.open(), ['1. English', '2. Russian', '3. Russian']);
+  assert.deepEqual(m.details(), ['Dolby Digital+ · 6 Ch', 'AAC · 2 Ch', 'Dolby Digital+ · 2 Ch']);
 });
 
 test('GStreamer uses the probe title or technical details in stream order', () => {
@@ -493,16 +520,14 @@ test('GStreamer uses the probe title or technical details in stream order', () =
     {lang: 'rus', title: 'Default.mka', name: 'External Studio.mka', format: 'eac3'},
     {lang: 'rus', name: 'Audio Track 2.mka ', format: 'aac'}
   ]);
-  assert.deepEqual(m.open(), [
-    '1 / Studio One', '2 / Russian / AAC · 5.1 · 48 kHz',
-    '3 / Russian / AAC · 5.1 · 48 kHz', '4 / Studio Four', '5 / [ext] External Studio',
-    '6 / Russian / [ext] / AAC'
-  ]);
+  assert.deepEqual(m.open(), ['1. Studio One', '2. Russian', '3. Russian', '4. Studio Four', '5. External Studio', '6. Russian']);
+  assert.deepEqual(m.details(), ['Russian · AAC · 5.1 · 48 kHz', 'AAC · 5.1 · 48 kHz', 'AAC · 5.1 · 48 kHz',
+    'Russian · AAC · 5.1 · 48 kHz', 'Russian · Dolby Digital+ · [ext]', 'AAC · [ext]']);
   assert.deepEqual(m.selected(), [false, true, false, false, false, false]);
   m.rows[3].enter();
   assert.deepEqual(m.routes, ['http://server/gst/hash/play?audio=3']);
   assert.equal(m.focus(), 'player_panel');
-  assert.equal(m.open()[3], '4 / Studio Four');
+  assert.equal(m.open()[3], '4. Studio Four');
   assert.deepEqual(m.selected(), [false, false, false, true, false, false]);
 });
 
@@ -511,14 +536,15 @@ test('the audio menu renders literal text and keeps track identity on reopen', (
   const calls = [];
   const studio = '<img src=x onerror=alert(1)> &amp; & {subtitle} {@test} #{player_unknown} $&';
   const tracks = [
-    {...technical, label: studio, title: 'Source title', separator: true, selected: true, enabled: true},
+    {...technical, label: studio, subtitle: studio, title: 'Source title', separator: true, selected: true, enabled: true},
     {...technical, label: 'Second & Studio', selected: false, enabled: false},
     m.context.externalItem({name: 'External Studio.mka', format: 'eac3'}, 'http://server'),
     {...technical, name: 'Custom', onSelect: track => calls.push(track)}
   ];
-  const expected = ['1 / ' + studio, '2 / Second & Studio', '3 / [ext] External Studio', '4 / Custom'];
+  const expected = ['1. ' + studio, '2. Second & Studio', '3. External Studio', '4. Custom'];
   m.context.Option.setTracks(tracks);
   assert.deepEqual(m.open(), expected);
+  assert.equal(m.details()[0], 'Russian · Dolby Digital+ · 2 Ch · ' + studio);
   assert.doesNotMatch(m.rows[0].markup, /<img|&amp;|Substituted/);
   assert.deepEqual(m.selected(), [true, false, false, false]);
   m.rows[1].enter();
