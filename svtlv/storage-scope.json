@@ -131,6 +131,7 @@
       "metric_uid",
       "month_*",
       "premiere_author_recomend_*",
+      "profile_*",
       "reactions_*",
       "reaction_asked",
       "recomends_list",
@@ -256,6 +257,7 @@
     "torrserver_password"
   ],
   "notes": {
+    "profile_*": "Object member names for CUB profile row order in content_rows_main_order. This prefix is not a top-level storage key. The inventory detects its quoted concatenation. Keep it out of account export.",
     "kp_*": "Kinopoisk lookup identifiers in the in-memory ServiceKinopoisk map. The conservative inventory detects the quoted prefix. These identifiers are not storage writes and must not enter account export.",
     "_policy": "Version 1 allowlist: user and user_connection sync with the same save timing and persistence requirements. Includes portable parser, appearance, catalog, playback and Shots preferences plus the encrypted CUB login and selected profile. Oversized uploads fail without dropping values; any storage write failure disables sync for the page. All other scopes and unclassified keys stay local. Prefixes end in *; exact entries override prefixes, then the longest prefix wins. The encrypt list alone chooses which exported keys the API seals; the backend knows no setting names. Classification does not itself change any upstream writer.",
     "_extraction": "The guard conservatively inventories all settings data-name values and quoted *_ concatenations, including buttons, translation/metric identifiers and a commented country_ expression. These non-storage fragments are classified locally and documented below; they do not authorize export.",
