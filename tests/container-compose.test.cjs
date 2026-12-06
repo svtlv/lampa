@@ -97,9 +97,12 @@ test('TorrServer retains its image, runtime, data, public TCP port and both netw
     GODEBUG: 'madvdontneed=1'
   });
   // Use the vendor entrypoint unchanged; no auth flags, migration or settings rewrite.
-  for (const key of ['command', 'entrypoint', 'depends_on', 'mem_limit', 'memswap_limit', 'cpus', 'pids_limit', 'deploy']) {
+  for (const key of ['command', 'entrypoint', 'depends_on', 'cpus', 'pids_limit', 'deploy']) {
     assert.ok(server[key] == null, key);
   }
+  // CacheSize is per torrent; the container cap bounds the whole process without swap.
+  assert.equal(String(server.mem_limit), String(4 * 1024 ** 3));
+  assert.equal(String(server.memswap_limit), String(4 * 1024 ** 3));
   assert.equal(server.volumes.length, 2);
   assert.deepEqual(server.volumes.map(({type, source, target, read_only}) =>
     ({type, source, target, read_only: !!read_only})), [

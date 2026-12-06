@@ -31,6 +31,10 @@ services:
       TS_PORT: "8090"
       TS_DONTKILL: "1"
       GODEBUG: madvdontneed=1
+    # CacheSize applies to each torrent, so the process has no total limit of its own.
+    # This cap makes an out-of-memory kill stop only TorrServer, not other host services.
+    mem_limit: 4g
+    memswap_limit: 4g
     ports:
       - "8090:8090/tcp"
     volumes:
