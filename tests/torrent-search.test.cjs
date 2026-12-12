@@ -203,7 +203,7 @@ function device({android = false, mode = 'torznab', stored = {}, reserve = {}, r
     .map(name => declaration(name)).join(''));
   load(extract('  var network$2 = new Request();', '  var Parser = ') + declaration('Parser', 'var') +
     extract('  var voices$1', '  /**\n   * Компонент "Torrents"'));
-  load(declaration('component$i') + declaration('Filter') + extract('  var Emit = ', '\n  }();') + '\n  }();');
+  load(declaration('component$j') + declaration('Filter') + extract('  var Emit = ', '\n  }();') + '\n  }();');
   load(extract('  var Empty = ', '\n  }(Emit);') + '\n  }(Emit);');
   load(extract('  var ActivitySlide = ', '\n  }();') + '\n  }();');
   load(extract('  function limit()', '  function last()') + declaration(methods.replace));
@@ -214,7 +214,7 @@ function device({android = false, mode = 'torznab', stored = {}, reserve = {}, r
     Params: {field: context.field$1},
     activities: [], slides: $('slides'), maxsave: 5, base: false, callback: false,
     listener$3: context.Activity.listener, listener$1: context.Subscribe$2(),
-    Component: {create: params => new context.component$i(params)},
+    Component: {create: params => new context.component$j(params)},
     Utils$1: {
       checkEmptyUrl: context.checkEmptyUrl, buildUrl: context.buildUrl$1, addUrlComponent: context.addUrlComponent,
       strToTime: context.strToTime,
