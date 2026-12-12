@@ -177,7 +177,7 @@ function menu({language = 'en', files = {}} = {}) {
     fn('get$g'), 'var Template = {get: get$g};',
     fn('capitalizeFirstLetter'), 'Utils$1.capitalizeFirstLetter = capitalizeFirstLetter;',
     section('var html$p;', 'var elems$1;'),
-    section('var listener$j = Subscribe$2();', 'var _webos = null;'),
+    section('var listener$k = Subscribe$2();', 'var _webos = null;'),
     fn('AVPlay$1'), fn('play$1'), fn('url$2'), fn('loaded$4'), fn('convertToArray'),
     fn('createParser'), fn('setupAudioTracks$1'), fn('audioTracks$1'), fn('setupAudioTracks'),
     section('var VIDEO_CODECS =', 'var HLS_CODECS ='),

@@ -82,6 +82,7 @@
       "torrserver_savedb"
     ],
     "external": [
+      "account_achievements_queue",
       "account_bookmarks",
       "account_bookmarks_*",
       "account_bookmarks_sync",
@@ -100,6 +101,7 @@
     ],
     "cache": [
       "account_export_fail_*",
+      "achievements_group_*",
       "activity",
       "ad_*",
       "app.js",
@@ -257,6 +259,8 @@
     "torrserver_password"
   ],
   "notes": {
+    "account_achievements_queue": "Pending CUB achievement events belong to the CUB account and profile. The client sends these events to achievements/event. Keep this queue out of Svtlv account export to prevent duplicate events on another device.",
+    "achievements_group_*": "Translation-key prefix for achievement group titles. It is not a storage key. Keep it out of account export.",
     "profile_*": "Object member names for CUB profile row order in content_rows_main_order. This prefix is not a top-level storage key. The inventory detects its quoted concatenation. Keep it out of account export.",
     "kp_*": "Kinopoisk lookup identifiers in the in-memory ServiceKinopoisk map. The conservative inventory detects the quoted prefix. These identifiers are not storage writes and must not enter account export.",
     "_policy": "Version 1 allowlist: user and user_connection sync with the same save timing and persistence requirements. Includes portable parser, appearance, catalog, playback and Shots preferences plus the encrypted CUB login and selected profile. Oversized uploads fail without dropping values; any storage write failure disables sync for the page. All other scopes and unclassified keys stay local. Prefixes end in *; exact entries override prefixes, then the longest prefix wins. The encrypt list alone chooses which exported keys the API seals; the backend knows no setting names. Classification does not itself change any upstream writer.",
