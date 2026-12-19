@@ -258,8 +258,8 @@ function playerInfo(p) {
   assert.ok(end > start, 'end of player statistics declarations');
   const variables = bundle.slice(start, end);
   // Keep any nearby lifecycle state declarations used by these actual functions.
-  vm.runInContext(variables + fn('pieces') + fn('stat$3') + fn('destroy$e'), p.context);
-  return {start: hash => p.context.stat$3({url: 'http://server/stream/movie?link=' + hash + '&play', torrent_hash: hash}), stop: () => p.context.destroy$e()};
+  vm.runInContext(variables + fn('pieces') + fn('stat$3') + fn('destroy$f'), p.context);
+  return {start: hash => p.context.stat$3({url: 'http://server/stream/movie?link=' + hash + '&play', torrent_hash: hash}), stop: () => p.context.destroy$f()};
 }
 
 test('player statistics replacement leaves one poller and ignores stale nested cache replies', () => {
