@@ -160,7 +160,7 @@ function menu({language = 'en', files = {}} = {}) {
     launch_player: null,
     start$6: data => { playdata = data; context.Option.setTranslates(data.translate || {}); },
     Player: {playdata: () => playdata, listener: {follow: (event, callback) => playerEvents.set(event, callback)}},
-    loader() {}, create$8() {}, load$4() {},
+    loader() {}, create$9() {}, load$4() {},
     Tube: {verify: () => false},
     PlayerPanel: {setTracks: tracks => context.Option.setTracks(tracks)},
     PlayerVideo: {
