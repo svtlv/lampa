@@ -132,8 +132,8 @@ for (const selection of [undefined, '', 'one', 'two', 'invalid']) {
         };
         d.context.Lang = {translate: key => key};
         d.context.Torserver = {url: d.context[torrserverURL]};
-        vm.runInContext(source('get$5'), d.context);
-        d.context.get$5({}, () => {}, error => failures.push(error));
+        vm.runInContext(source('get$4'), d.context);
+        d.context.get$4({}, () => {}, error => failures.push(error));
         assert.deepEqual(urls, effective ? [effective] : []);
         assert.deepEqual(failures, effective ? [] : ['torrent_parser_set_link: TorrServer']);
       });
@@ -323,7 +323,10 @@ function routedDevice(values = {}, android = false) {
   d.context.Arrays.clone = value => JSON.parse(JSON.stringify(value));
   d.context.Utils$1.clearCard = value => value;
   d.context.Storage.listener = {follow: (name, callback) => hooks.push(callback)};
-  vm.runInContext(source('Request'), d.context);
+  const hostsStart = bundle.indexOf('  var HOST_FAILS = ');
+  const hostsEnd = bundle.indexOf('  var CHECK_TIMEOUT = ', hostsStart);
+  assert.ok(hostsStart >= 0 && hostsEnd > hostsStart, 'CUB host state module');
+  vm.runInContext(bundle.slice(hostsStart, hostsEnd) + source('Request'), d.context);
   const start = bundle.indexOf('  var ' + torrserverNetwork + ' = new Request();');
   vm.runInContext(bundle.slice(start, bundle.indexOf('\n  /**', bundle.indexOf('  var Torserver = {'))), d.context);
   return {...d, requests,
