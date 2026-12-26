@@ -251,7 +251,7 @@ test('actual file list retains local Timeline and playback callbacks', () => {
 
 function playerInfo(p) {
   const elems = Object.fromEntries(['stat', 'speed', 'pieces', 'size', 'error', 'vname', 'name', 'title'].map(k => [k, p.node()]));
-  Object.assign(p.context, {elems, html$h: p.node(), listener$a: {send() {}}, network$8: new p.context.Request()});
+  Object.assign(p.context, {elems, html$h: p.node(), listener$a: {send() {}}, network$7: new p.context.Request()});
   const start = bundle.indexOf('  var error$1, stat_timer;');
   assert.ok(start >= 0, 'player statistics declarations');
   const end = bundle.indexOf('\n  function ', start);

@@ -124,9 +124,9 @@ for (const selection of [undefined, '', 'one', 'two', 'invalid']) {
       test('parser uses the working endpoint: ' + label, () => {
         const d = device({...values, parser_torrent_type: 'torrserver'});
         const urls = [], failures = [];
-        d.context.network$2 = {};
+        d.context.network$1 = {};
         d.context.torrserver = (params, url, done, fail, network) => {
-          assert.equal(network, d.context.network$2);
+          assert.equal(network, d.context.network$1);
           urls.push(url);
           done({Results: []});
         };
@@ -273,7 +273,7 @@ test('search source reacts to both URLs, the selector and parser toggle', () => 
   const d = device({...endpoints, torrserver_use_link: 'two', parse_in_search: 'true'});
   const hooks = [], added = [], removed = [];
   d.context.Storage.listener = {follow: (name, callback) => hooks.push(callback)};
-  d.context.network$2 = {clear: () => {}};
+  d.context.network$1 = {clear: () => {}};
   d.context.Platform = {is: () => false};
   d.context.Torserver = {url: d.context[torrserverURL]};
   d.context.Lang = {translate: key => key};
@@ -477,13 +477,13 @@ test('shared auth does not leak to similar or unrelated URLs', () => {
 for (const android of [false, true]) test('search retries preserve /ts compatibility, query, timeout and credentials: android=' + android, () => {
   const d = routedDevice({...credentials, torrserver_url: 'https://first/path/ts/',
     torrserver_url_two: 'https://second/root/ts', parse_timeout: '20', torrserver_search_type: 'rutor'}, android);
-  const parserStart = bundle.indexOf('  var network$2 = new Request();');
+  const parserStart = bundle.indexOf('  var network$1 = new Request();');
   const parserEnd = bundle.indexOf('  function isAnimeMovie(', parserStart);
   vm.runInContext(bundle.slice(parserStart, parserEnd) + source('buildUrl$1') + source('torrserver'), d.context);
   d.context.Utils$1.buildUrl = d.context.buildUrl$1;
   const results = [];
   d.context.torrserver({search: 'Movie & title'}, d.context.Torserver.url(), json => results.push(json),
-    () => assert.fail('search failed'), d.context.network$2);
+    () => assert.fail('search failed'), d.context.network$1);
   assert.equal(d.requests[0].url, 'https://first/path/search/?query=Movie%20%26%20title');
   d.requests[0].success({invalid: true});
   assert.equal(d.requests[1].url, 'https://second/root/search/?query=Movie%20%26%20title');

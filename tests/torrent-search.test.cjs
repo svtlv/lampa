@@ -201,7 +201,7 @@ function device({android = false, mode = 'torznab', stored = {}, reserve = {}, r
   load(extract("  select('parse_timeout',", "  select('player_rewind',"));
   load(['checkEmptyUrl', 'buildUrl$1', 'addUrlComponent', 'strToTime', 'sizeToBytes', 'bytesToSize', 'shortText', 'hash$2']
     .map(name => declaration(name)).join(''));
-  load(extract('  var network$2 = new Request();', '  var Parser = ') + declaration('Parser', 'var') +
+  load(extract('  var network$1 = new Request();', '  var Parser = ') + declaration('Parser', 'var') +
     extract('  var voices$1', '  /**\n   * Компонент "Torrents"'));
   load(declaration('component$j') + declaration('Filter') + extract('  var Emit = ', '\n  }();') + '\n  }();');
   load(extract('  var Empty = ', '\n  }(Emit);') + '\n  }(Emit);');

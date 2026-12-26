@@ -175,10 +175,10 @@ function menu({language = 'en', files = {}} = {}) {
   vm.runInContext([
     section('var html$25 =', 'var html$22 ='),
     'var templates = {selectbox: html$25, selectbox_item: html$24, selectbox_icon: html$23, test: "Substituted"};',
-    fn('get$h'), 'var Template = {get: get$h};',
+    fn('get$j'), 'var Template = {get: get$j};',
     fn('capitalizeFirstLetter'), 'Utils$1.capitalizeFirstLetter = capitalizeFirstLetter;',
     section('var html$p;', 'var elems$1;'),
-    section('var listener$k = Subscribe$2();', 'var _webos = null;'),
+    section('var listener$l = Subscribe$2();', 'var _webos = null;'),
     fn('supported$1'), 'var TsStream = {supported: supported$1};',
     fn('AVPlay$1'), fn('play$1'), fn('url$2'), fn('loaded$4'), fn('convertToArray'),
     fn('createParser'), fn('setupAudioTracks$1'), fn('audioTracks$1'), fn('setupAudioTracks'),
