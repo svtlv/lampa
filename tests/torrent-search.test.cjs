@@ -189,6 +189,7 @@ function device({android = false, mode = 'torznab', stored = {}, reserve = {}, r
   load(extract('  function _classCallCheck(', '  function _toConsumableArray('));
   load(extract('  function Subscribe$1(', '  function toObject('));
   load(extract('  function toObject(', '\n  var Arrays = ') + declaration('Arrays', 'var'));
+  load(extract('  var HOST_FAILS = ', '  var CHECK_TIMEOUT = '));
   load(declaration('Request'));
   load(extract('  // svtlv: keep a working TorrServer', '  /**\n   * Возвращает список торрентов'));
   load("var Torserver = {request: torrserverRequest, url: " + declaration('Torserver', 'var').match(/\burl: ([\w$]+)/)[1] + "};");
