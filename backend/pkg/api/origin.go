@@ -14,7 +14,8 @@ const proxySchemeHeader = "X-Lampa-Proto"
 var errInvalidOrigin = errors.New("invalid request origin")
 
 // RequestOrigin is the browser-facing origin of a request. Apache preserves Host and replaces
-// X-Lampa-Proto with the scheme it received; clients cannot choose the scheme through that header.
+// X-Lampa-Proto with the scheme it received, or with https when the request has
+// X-Forwarded-Proto: https, as the public gateway sends it.
 // A direct request without the proxy header uses its own TLS state.
 func RequestOrigin(r *http.Request) (string, error) {
 	scheme, ok := requestScheme(r)

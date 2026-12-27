@@ -524,10 +524,51 @@ test('the public /torrserver base path stays in API and stream requests', () => 
   assert.equal(d.context.Torserver.stream('folder/movie.mkv', 'hash', 1), stream + 'preload');
 });
 
+test('auth stays below the public /torrserver path on the shared Lampa origin', () => {
+  const origin = 'https://svtlvtv.fly.dev';
+  for (const link of [origin + '/torrserver', origin + '/torrserver/']) {
+    const d = device({...credentials, torrserver_url: link, torrserver_url_two: ''});
+    vm.runInContext(source('beforeSend', '        '), d.context);
+    const headersFor = path => {
+      const headers = [];
+      d.context.params = {url: origin + path};
+      d.context.beforeSend({setRequestHeader: (...args) => headers.push(args)});
+      return headers;
+    };
+    for (const path of ['/torrserver', '/torrserver/torrents', '/torrserver/stream/a.mkv?link=hash&index=1&preload',
+      '/torrserver/stream/a.mkv?link=hash&index=1&stat']) {
+      assert.deepEqual(headersFor(path), [['Authorization', basicAuth]], link + ' ' + path);
+    }
+    for (const path of ['/', '/api/v1/session', '/torrserver-other/torrents']) {
+      assert.deepEqual(headersFor(path), [], link + ' ' + path);
+    }
+  }
+});
+
+test('subtitle font reads use &play and send no login', async () => {
+  const base = 'https://svtlvtv.fly.dev/torrserver';
+  const d = device({...credentials, torrserver_url: base, torrserver_url_two: ''});
+  const requests = [];
+  d.context.Torserver = {url: d.context[torrserverURL]};
+  d.context.fetch = (url, options) => {
+    requests.push({url, options});
+    return Promise.resolve({ok: true, status: 206, arrayBuffer: () => Promise.resolve(new ArrayBuffer(2))});
+  };
+  vm.runInContext(source('base$1') + source('url$1') + source('range') + source('full$2'), d.context);
+  const link = d.context.url$1('hash', {id: 3, path: 'fonts/my font.ttf'});
+  assert.equal(link, base + '/stream/my%20font.ttf?link=hash&index=3&play');
+  await d.context.range(link, 0, 2);
+  await d.context.full$2(link);
+  assert.deepEqual(requests.map(request => request.url), [link, link]);
+  assert.deepEqual(requests.map(request => ({...request.options.headers})), [{Range: 'bytes=0-1'}, {}]);
+});
+
 for (const auth of ['true', 'false']) {
   test('subtitle font file list sends the login only when authentication is on: ' + auth, async () => {
     const base = 'https://svtlvtv.fly.dev/torrserver';
-    const d = device({...credentials, torrserver_auth: auth, torrserver_url: base, torrserver_url_two: ''});
+    // A digits-only password must stay a string: Storage.get would turn 007 into 7.
+    const d = device({...credentials, torrserver_password: '007', torrserver_auth: auth,
+      torrserver_url: base, torrserver_url_two: ''});
     const requests = [];
     d.context.Torserver = {url: d.context[torrserverURL]};
     d.context.fetch = (url, options) => {
@@ -542,7 +583,8 @@ for (const auth of ['true', 'false']) {
     assert.equal(url, base + '/torrents');
     assert.equal(options.method, 'POST');
     assert.deepEqual(JSON.parse(options.body), {action: 'get', hash: 'hash'});
-    if (auth === 'true') assert.deepEqual({...options.headers}, {Authorization: basicAuth});
+    const login = 'Basic ' + Buffer.from('user:007').toString('base64');
+    if (auth === 'true') assert.deepEqual({...options.headers}, {Authorization: login});
     else assert.equal(Object.hasOwn(options, 'headers'), false);
   });
 }

@@ -210,7 +210,9 @@ The target server must have:
 - TCP ports `8090` and `9117` and container names `torrserver` and `jackett`
   available for their Compose services, with the persistent bind directories available;
 - a `svtlv-lampa` client in the Svtlv Keycloak realm, set up as described in
-  [`backend/README.md`](backend/README.md#keycloak-prerequisites).
+  [`backend/README.md`](backend/README.md#keycloak-prerequisites);
+- `torrserver/config/accs.db` below `DEPLOY_DIR`, and `python3` and root access to
+  create it; see [TorrServer password file](#torrserver-password-file).
 
 Local Compose and automated deployments use port `8092` because port `8080` is
 already used by Keycloak on the Svtlv server. The API publishes no port; it is
@@ -384,7 +386,8 @@ LAN or Tailscale --HTTP--> svtlv:8092 and svtlv:8090
    [`backend/README.md`](backend/README.md#keycloak-prerequisites).
 4. Deploy.
 5. Run the [access checks](#access-checks) on LAN and Tailscale. Do not continue if a check fails.
-6. Enable the public TorrServer route in the gateway.
+6. Enable the public TorrServer route in the gateway. The route must meet all
+   [gateway requirements](#gateway-requirements), with the security headers.
 7. Run the access checks on the public address.
 
 Disable the public route again **before a rollback**. A version without
@@ -412,6 +415,16 @@ curl -s -o /dev/null -w '%{http_code}\n' -u "$TS_USER" -H 'Content-Type: applica
   -d '{"action":"list"}' "$TS_URL/torrents"
 ```
 
+On the public address, check the security headers too:
+
+```bash
+curl -s -D - -o /dev/null https://svtlvtv.fly.dev/torrserver/echo |
+  grep -i -E '^(content-security-policy|x-content-type-options):'
+```
+
+The output must show `Content-Security-Policy: sandbox` and
+`X-Content-Type-Options: nosniff`. Disable the route if a header is missing.
+
 A `500` from the `/play` check shows that auth is off for `/play`. Check
 `accs.db` and restart TorrServer. Do not use `/echo` to check the password,
 because `/echo` accepts any password.
@@ -421,8 +434,14 @@ because `/echo` accepts any password.
 In Lampa, open **Settings → TorrServer**. Turn on **Password login** and enter
 the login and password. Lampa has only two links, **Main Link** and
 **Additional link**. The public TorrServer address is
-`https://svtlvtv.fly.dev/torrserver`. A public path must not end in `/ts`,
+`https://svtlvtv.fly.dev/torrserver`. Enter it without a trailing slash, or
+playback requests get a `//stream/` path. A public path must not end in `/ts`,
 because search removes that suffix.
+
+A browser keeps Lampa data separately for each Lampa address. Lampa at
+`https://svtlvtv.fly.dev` does not see guest settings or guest memberships that
+you saved at a LAN or Tailscale address. Sign in to get your synced settings and
+account memberships. A guest must enter the TorrServer settings again.
 
 My Torrents records one membership ID for each URL and reads only the IDs of the
 two configured links. Select the link for the public address with care:
@@ -443,10 +462,20 @@ Other TorrServer API clients now need the login.
 
 For the TorrServer route, the gateway must:
 
-- remove the `/torrserver` prefix;
+- match `/torrserver` and `/torrserver/*`. Lampa checks the link status with
+  `/torrserver` without a final `/`;
+- remove the `/torrserver` prefix, and send the bare path as `/`;
 - keep the `Host` header;
 - set `X-Forwarded-Proto: https`;
-- pass the `Authorization` header.
+- pass the `Authorization` header;
+- add `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` to
+  each response.
+
+The two response headers are a security requirement. TorrServer sends an `.html`
+or `.svg` file from a torrent as a web page, and `/stream` needs no password for a
+known hash. On the public address, Lampa and TorrServer share one origin. Without
+`sandbox`, a script in such a file can read the Lampa storage, with the TorrServer
+password, and can call the API with your session.
 
 The Lampa route also needs `Host` and `X-Forwarded-Proto: https`, so that sign-in
 uses the public HTTPS origin.
@@ -461,6 +490,8 @@ uses the public HTTPS origin.
 - Use a strong password, because Lampa adds no login rate limit on the public address.
 - The TorrServer web page does not work below `/torrserver`. Open it through LAN
   or Tailscale.
+- MSX setup does not work from the public address, because `msx/start.json` points
+  to `http://svtlv:8092`.
 
 #### Optional: Tailscale route without a password
 

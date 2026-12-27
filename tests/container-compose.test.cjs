@@ -77,6 +77,8 @@ test('the local default builds web and API and runs only their PostgreSQL depend
 });
 
 test('Apache keeps its own scheme unless the gateway forwards exactly https', () => {
+  // public sign-in builds the origin from the browser Host
+  assert.match(dockerfile, /^\s*'ProxyPreserveHost On' \\$/m);
   // the second line must follow the first, or the request scheme overwrites the forwarded one
   const lines = dockerfile.match(/^\s*'RequestHeader .*' \\$/gm).map(line => line.trim().slice(1, -3));
   assert.deepEqual(lines, [

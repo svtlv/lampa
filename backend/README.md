@@ -85,7 +85,8 @@ the files are the single source of non-secret settings.
 | `Authentication.Keycloak.RequireHttpsMetadata` | `false` | Production sets `true`, requiring an HTTPS Authority |
 
 The login and logout return URLs use the host and scheme of each browser request. Apache preserves
-the browser's Host and replaces `X-Lampa-Proto` with its own request scheme before proxying the API.
+the browser's Host and replaces `X-Lampa-Proto` before proxying the API; see
+[Browser-facing origin](#browser-facing-origin) for the scheme rule.
 The API rejects malformed hosts, compares a supplied `Origin` with that request origin on writes,
 and marks cookies `Secure` for HTTPS. Each host gets its own host-only cookie. Register every
 browser-facing origin separately in Keycloak; do not use a wildcard redirect URI.
