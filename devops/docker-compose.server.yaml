@@ -30,6 +30,9 @@ services:
       TS_TORR_DIR: /opt/ts/torrents
       TS_PORT: "8090"
       TS_DONTKILL: "1"
+      # HTTP Basic auth. accs.db must be in the bound config directory (/opt/ts/config)
+      # before the start: TorrServer reads it only then, and without it streams stay open.
+      TS_HTTPAUTH: "1"
       GODEBUG: madvdontneed=1
     # CacheSize applies to each torrent, so the process has no total limit of its own.
     # This cap makes an out-of-memory kill stop only TorrServer, not other host services.

@@ -94,10 +94,11 @@ test('TorrServer retains its image, runtime, data, public TCP port and both netw
   assert.deepEqual(server.environment, {
     TS_CONF_PATH: '/opt/ts/config', TS_LOG_PATH: '/opt/ts/log',
     TS_TORR_DIR: '/opt/ts/torrents', TS_PORT: '8090', TS_DONTKILL: '1',
-    GODEBUG: 'madvdontneed=1'
+    TS_HTTPAUTH: '1', GODEBUG: 'madvdontneed=1'
   });
-  // Use the vendor entrypoint unchanged; no auth flags, migration or settings rewrite.
-  for (const key of ['command', 'entrypoint', 'depends_on', 'cpus', 'pids_limit', 'deploy']) {
+  // Use the vendor entrypoint unchanged; TS_HTTPAUTH is its only auth switch.
+  // No command-line flags, injected credentials, migration or settings rewrite.
+  for (const key of ['command', 'entrypoint', 'depends_on', 'cpus', 'pids_limit', 'deploy', 'configs', 'secrets']) {
     assert.ok(server[key] == null, key);
   }
   // CacheSize is per torrent; the container cap bounds the whole process without swap.
@@ -121,6 +122,14 @@ test('TorrServer retains its image, runtime, data, public TCP port and both netw
   assert.equal(model.networks.monitoring_external.external, true);
   assert.equal(model.services['lampa-web'].ports[0].published, '8092');
   assert.deepEqual(Object.keys(model.volumes), ['lampa_db_data']);
+});
+
+test('the server Compose file holds no TorrServer password or accs.db content', () => {
+  // the account file lives only on the server; comments may name it, settings must not
+  const settings = serverCompose.replace(/^\s*#.*$/gm, '');
+  assert.doesNotMatch(settings, /password|accs\.db/i);
+  // accs.db is a {"user":"password"} object, which must not appear even in a comment
+  assert.doesNotMatch(serverCompose, /\{\s*"[^"\n]*"\s*:\s*"[^"\n]*"/);
 });
 
 test('TorrServer liveness uses only the bounded credential-free version endpoint', t => {
