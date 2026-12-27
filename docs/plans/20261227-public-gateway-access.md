@@ -89,12 +89,12 @@ The plan does these changes:
 - Modify: `tests/torrent-search.test.cjs`
 - Modify: `tests/torrserver-one-link.test.cjs`
 
-- [ ] In the search test, set the TorrServer URL to `https://svtlvtv.fly.dev/torrserver`. Assert the path `/torrserver/torznab/search/` and the RuTor path `/torrserver/search/`.
-- [ ] Do the same check with a trailing slash in the URL.
-- [ ] In the link test, assert that the stream URL starts with `https://svtlvtv.fly.dev/torrserver/stream/`, for `play` and `preload`.
-- [ ] In the link test, assert that an API request (`/torrents`) keeps `/torrserver` and sends the `Authorization` header.
-- [ ] Do not change `app.min.js` in this task.
-- [ ] Run `node --test tests/torrent-search.test.cjs tests/torrserver-one-link.test.cjs`. They must pass before Task 4.
+- [x] In the search test, set the TorrServer URL to `https://svtlvtv.fly.dev/torrserver`. Assert the path `/torrserver/torznab/search/` and the RuTor path `/torrserver/search/`.
+- [x] Do the same check with a trailing slash in the URL.
+- [x] In the link test, assert that the stream URL starts with `https://svtlvtv.fly.dev/torrserver/stream/`, for `play` and `preload`.
+- [x] In the link test, assert that an API request (`/torrents`) keeps `/torrserver` and sends the `Authorization` header.
+- [x] Do not change `app.min.js` in this task.
+- [x] Run `node --test tests/torrent-search.test.cjs tests/torrserver-one-link.test.cjs`. They must pass before Task 4.
 
 ### Task 4: Send the login with the subtitle font file list
 
@@ -142,6 +142,7 @@ No other direct call has the same defect. Calls through `Request` and `Torserver
 - [ ] Record the password logging defect. The settings input passes the TorrServer password to `Storage.set` (`app.min.js:65426`). When local storage exceeds its quota, `Storage.set` logs the raw value (`app.min.js:66664`).
 - [ ] Add the two items to the backlog index. Do not fix them.
 - [ ] Record each other real issue that the work found, one file for each issue.
+  - Found in Task 3: `url$6` (`app.min.js:10084`) keeps a trailing slash of the link, so the stream URL contains `//stream/`. API and search requests remove it. The TorrServer answer to `//stream/` is not verified.
 - [ ] Run `node --test tests/operations-docs.test.cjs`. It must pass before Task 6.
 
 ### Task 6: Verify acceptance criteria

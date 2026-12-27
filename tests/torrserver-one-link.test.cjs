@@ -511,3 +511,15 @@ test('late GStreamer discovery from a previous route cannot enable it on the fal
   d.requests[3].success('echo');
   assert.equal(d.context.Torserver.gstExist(), true);
 });
+
+test('the public /torrserver base path stays in API and stream requests', () => {
+  const base = 'https://svtlvtv.fly.dev/torrserver';
+  const d = routedDevice({...credentials, torrserver_url: base, torrserver_url_two: ''});
+  d.context.Torserver.my(() => {}, () => assert.fail('unexpected failure'));
+  assert.equal(d.requests[0].url, base + '/torrents');
+  assert.equal(d.requests[0].headers.Authorization, basicAuth);
+  const stream = base + '/stream/movie.mkv?link=hash&index=1&';
+  assert.equal(d.context.Torserver.stream('folder/movie.mkv', 'hash', 1), stream + 'play');
+  d.set('torrserver_preload', 'true');
+  assert.equal(d.context.Torserver.stream('folder/movie.mkv', 'hash', 1), stream + 'preload');
+});

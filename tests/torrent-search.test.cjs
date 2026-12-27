@@ -561,6 +561,19 @@ test('a TorrServer hostname named ts stays in the search URL', () => {
   assert.deepEqual(titles(screen), [row.Title]);
 });
 
+for (const url of ['https://svtlvtv.fly.dev/torrserver', 'https://svtlvtv.fly.dev/torrserver/']) {
+  test('search keeps the /torrserver base path of ' + url, () => {
+    const d = device({mode: 'both', stored: {torrserver_url: url}});
+    const {screen} = d.enter();
+    d.time.tick(10);
+    assert.deepEqual(d.requests.map(request => [request.host, request.path]), [
+      ['svtlvtv.fly.dev', '/torrserver/search/'],
+      ['svtlvtv.fly.dev', '/torrserver/torznab/search/']
+    ]);
+    assert.deepEqual(titles(screen), [row.Title]);
+  });
+}
+
 test('Both mode keeps provider precedence and reports an error if both providers fail', () => {
   const duplicate = device({
     mode: 'both',
