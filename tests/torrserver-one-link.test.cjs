@@ -523,3 +523,26 @@ test('the public /torrserver base path stays in API and stream requests', () => 
   d.set('torrserver_preload', 'true');
   assert.equal(d.context.Torserver.stream('folder/movie.mkv', 'hash', 1), stream + 'preload');
 });
+
+for (const auth of ['true', 'false']) {
+  test('subtitle font file list sends the login only when authentication is on: ' + auth, async () => {
+    const base = 'https://svtlvtv.fly.dev/torrserver';
+    const d = device({...credentials, torrserver_auth: auth, torrserver_url: base, torrserver_url_two: ''});
+    const requests = [];
+    d.context.Torserver = {url: d.context[torrserverURL]};
+    d.context.fetch = (url, options) => {
+      requests.push({url, options});
+      return Promise.resolve({ok: true, json: () => Promise.resolve({file_stats: [{id: 1, path: 'font.ttf', length: 2}]})});
+    };
+    vm.runInContext(source('base$1') + source('listFiles'), d.context);
+    const files = await d.context.listFiles('hash');
+    assert.deepEqual(Array.from(files, file => ({...file})), [{id: 1, path: 'font.ttf', length: 2}]);
+    assert.equal(requests.length, 1);
+    const {url, options} = requests[0];
+    assert.equal(url, base + '/torrents');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), {action: 'get', hash: 'hash'});
+    if (auth === 'true') assert.deepEqual({...options.headers}, {Authorization: basicAuth});
+    else assert.equal(Object.hasOwn(options, 'headers'), false);
+  });
+}

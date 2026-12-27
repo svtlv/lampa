@@ -114,22 +114,22 @@ Audit of the direct `fetch` and `XMLHttpRequest` calls in `app.min.js` (line num
 
 No other direct call has the same defect. Calls through `Request` and `Torserver` send the login already.
 
-- [ ] In `listFiles`, when `Storage.field('torrserver_auth')` is on, add the `Authorization` header to the `POST /torrents` request.
+- [x] In `listFiles`, when `Storage.field('torrserver_auth')` is on, add the `Authorization` header to the `POST /torrents` request.
   - Use the same value as `torrserverRequest`: `'Basic ' + Base64.encode(Storage.get('torrserver_login') + ':' + Storage.value('torrserver_password'))`.
   - With `torrserver_auth` off, keep the request unchanged: no `headers` key.
-- [ ] Keep the patch small, ES5 only and marked with `// svtlv:`.
-- [ ] Do not change `range`, `full$2` or `url$1`. Send the login to no `/stream` request and to no other host.
-- [ ] Update the stamp as earlier fork patches did (`71fcb11`, `dce5d80`).
+- [x] Keep the patch small, ES5 only and marked with `// svtlv:`.
+- [x] Do not change `range`, `full$2` or `url$1`. Send the login to no `/stream` request and to no other host.
+- [x] Update the stamp as earlier fork patches did (`71fcb11`, `dce5d80`).
   - Set `app_version` to the next patch number in `Manifest` and `assembly.json`, and set `app_digital` to match.
   - Set a new `time` and a new 32-character `hash` in `assembly.json`. Put the same hash in `console.log('App', 'hash', ...)`.
   - Do not change `css_version` or `css_digital`.
-- [ ] Add a Node test that runs `listFiles` from the bundle with a stubbed `fetch` and the base `https://svtlvtv.fly.dev/torrserver`.
+- [x] Add a Node test that runs `listFiles` from the bundle with a stubbed `fetch` and the base `https://svtlvtv.fly.dev/torrserver`.
   - Login on: the URL is `https://svtlvtv.fly.dev/torrserver/torrents`, and the header is correct.
   - Login off: the request has no `Authorization` header and no `headers` key.
   - Use fake credentials only.
-- [ ] Run `node --test tests/torrserver-one-link.test.cjs tests/torrserver-ownership.test.cjs tests/torrserver-playback.test.cjs`.
-- [ ] Run `npx --yes acorn@8.14.0 --ecma5 --silent app.min.js`.
-- [ ] Run `go test ./pkg/storage/` in `backend/`. It checks the version stamp. All these checks must pass before Task 5.
+- [x] Run `node --test tests/torrserver-one-link.test.cjs tests/torrserver-ownership.test.cjs tests/torrserver-playback.test.cjs`.
+- [x] Run `npx --yes acorn@8.14.0 --ecma5 --silent app.min.js`.
+- [x] Run `go test ./pkg/storage/` in `backend/`. It checks the version stamp. All these checks must pass before Task 5.
 
 ### Task 5: Record the side findings
 
