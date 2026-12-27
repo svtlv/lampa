@@ -138,12 +138,14 @@ No other direct call has the same defect. Calls through `Request` and `Torserver
 - Create: `docs/backlog/20261227-torrserver-password-quota-log.md`
 - Modify: `docs/backlog/README.md`
 
-- [ ] Record this issue: the deploy workflow builds `msx/start.json` with `http://svtlv:8092`. MSX cannot use it from the public address.
-- [ ] Record the password logging defect. The settings input passes the TorrServer password to `Storage.set` (`app.min.js:65426`). When local storage exceeds its quota, `Storage.set` logs the raw value (`app.min.js:66664`).
-- [ ] Add the two items to the backlog index. Do not fix them.
-- [ ] Record each other real issue that the work found, one file for each issue.
+- [x] Record this issue: the deploy workflow builds `msx/start.json` with `http://svtlv:8092`. MSX cannot use it from the public address.
+- [x] Record the password logging defect. The settings input passes the TorrServer password to `Storage.set` (`app.min.js:65426`). When local storage exceeds its quota, `Storage.set` logs the raw value (`app.min.js:66664`).
+- [x] Add the two items to the backlog index. Do not fix them.
+- [x] Record each other real issue that the work found, one file for each issue.
   - Found in Task 3: `url$6` (`app.min.js:10084`) keeps a trailing slash of the link, so the stream URL contains `//stream/`. API and search requests remove it. The TorrServer answer to `//stream/` is not verified.
-- [ ] Run `node --test tests/operations-docs.test.cjs`. It must pass before Task 6.
+  - Recorded: `20261227-torrserver-stream-double-slash.md`.
+  - Found in Task 1: a missing `accs.db` leaves `/stream` and `/play` open. Recorded: `20261227-torrserver-missing-accs-db.md`.
+- [x] Run `node --test tests/operations-docs.test.cjs`. It must pass before Task 6.
 
 ### Task 6: Verify acceptance criteria
 
