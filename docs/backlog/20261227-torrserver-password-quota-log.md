@@ -24,6 +24,9 @@ Read from the source code. Not reproduced with a full local storage.
 `svtlv/account-sync.js` also applies synced values with `Storage.set`, so a synced password
 uses the same path.
 
+The keyboard log in the settings input also recorded the value, on each normal entry. That
+cause is fixed. This item covers only the full-storage cause.
+
 ## Impact
 
 A person who can read a console of the device can read the password. The log line needs a

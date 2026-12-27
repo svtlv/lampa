@@ -256,27 +256,48 @@ TorrServer reads the users from `accs.db` in its config directory. Create this
 file **before the deployment**. If the file is missing or unreadable, `/stream`
 and `/play` accept any torrent without a login, and the deployment does not stop.
 
-TorrServer runs as root and owns this directory, so use a root shell on the
-server. The commands replace an existing `accs.db`. The user name must not
-contain `:`. Use a strong password.
+First, sign in to the server as `SSH_USER` and create the deployment directory.
+If a root shell creates it, root owns it, and the workflow cannot copy its files
+there.
+
+```bash
+mkdir -p /home/deploy/svtlvtv
+```
+
+TorrServer runs as root and owns its config directory, so open a root shell next:
 
 ```bash
 sudo -i
-mkdir -p /home/deploy/svtlvtv/torrserver/config
-cd /home/deploy/svtlvtv/torrserver/config
-read -r -p 'TorrServer user: ' TS_USER
-IFS= read -r -s -p 'TorrServer password: ' TS_PASSWORD; echo
-(
-  umask 077
-  printf '%s' "$TS_PASSWORD" |
-    python3 -c 'import json, sys; json.dump({sys.argv[1]: sys.stdin.read()}, sys.stdout)' "$TS_USER" > accs.db
-)
-unset TS_PASSWORD
-chmod 600 accs.db
-python3 -c 'import json; users = json.load(open("accs.db")); assert users and all(users) and all(users.values())' && echo OK
 ```
 
-The last command prints `OK` for a valid file and does not show the password.
+Then run these commands in the root shell. The user name must not contain `:`.
+Do not put a space or a byte order mark (U+FEFF) at the start or the end of the
+user name or the password, because Lampa removes it when you edit the value. Do
+not use emoji or other characters above U+FFFF, because Lampa encodes them
+incorrectly and cannot sign in. Use a strong password.
+
+```bash
+TS_DIR=/home/deploy/svtlvtv/torrserver/config
+TS_NEW= # cleanup removes only the file from this attempt
+read -r -p 'TorrServer user: ' TS_USER &&
+  IFS= read -r -s -p 'TorrServer password: ' TS_PASSWORD && echo &&
+  mkdir -p "$TS_DIR" &&
+  TS_NEW=$(mktemp "$TS_DIR/accs.db.XXXXXX") && # mode 600
+  printf '%s' "$TS_PASSWORD" |
+  python3 -c 'import json, sys; json.dump({sys.argv[1]: sys.stdin.read()}, sys.stdout)' "$TS_USER" > "$TS_NEW" &&
+  python3 -c 'import json, sys; users = json.load(open(sys.argv[1])); sys.exit(not (users and all(u and u == u.strip() == u.strip("\ufeff") and ":" not in u for u in users) and all(p and p == p.strip() == p.strip("\ufeff") for p in users.values()) and max("".join(users) + "".join(users.values())) <= "\uffff"))' "$TS_NEW" &&
+  [ ! -d "$TS_DIR/accs.db" ] && # mv would put the file inside it
+  mv "$TS_NEW" "$TS_DIR/accs.db" &&
+  echo OK || { rm -f "$TS_NEW"; echo FAILED; }
+unset TS_PASSWORD
+```
+
+If an input ends before you press Enter, the commands stop. Otherwise, they write
+a temporary file and check it. Only a valid file replaces
+`accs.db`, and the commands print `OK`. If they print `FAILED`, an existing
+`accs.db` does not change. If `accs.db` is a directory, the commands print
+`FAILED`; remove the directory and run them again. The output does not show the
+password.
 TorrServer reads `accs.db` only at start. After each change, restart it with
 `docker restart torrserver`. A restart interrupts playback; see
 [Operations](#operations) for a graceful shutdown.
@@ -488,6 +509,15 @@ uses the public HTTPS origin.
   removes an idle torrent that is not saved. A copied link or a long-paused external
   player then gets `401`. Start the file from Lampa again.
 - `/echo`, `/playlist`, `/subs` and `/gst` also need no password.
+- A LAN address uses plain HTTP. Lampa and the access checks send the TorrServer
+  login and password on it in readable form. A person who can read that traffic can
+  then use them on the public address. Run the LAN checks only on a LAN that you
+  trust.
+- To select another link does not protect the password. When the selected link
+  fails, Lampa sends the login and password to the other link. Before you use a
+  network that you do not trust, remove each plain-HTTP LAN address from both links.
+  Keep a Tailscale address only while Tailscale is connected. For a signed-in user,
+  a removed link is also removed on the other devices.
 - An HTTPS page cannot call plain-HTTP TorrServer or Jackett addresses.
 - Video through Fly uses Fly bandwidth.
 - Use a strong password, because Lampa adds no login rate limit on the public address.

@@ -77,6 +77,10 @@ function run(f, extra = []) {
     records: result.stdout.trim().split('\n').filter(Boolean).map(line => JSON.parse(line))};
 }
 
+// The inspect timeout of the first sample cannot exceed the run duration. On a loaded host the
+// first start of a new fixture script can take most of the default 1.2 s.
+const slowStart = ['--duration', '2'];
+
 test('shell syntax, CI wiring and private-artifact exclusion', () => {
   const syntax = spawnSync('bash', ['-n', script], {encoding: 'utf8'});
   assert.equal(syntax.status, 0, syntax.stderr);
@@ -192,7 +196,7 @@ for (const kind of ['missing', 'malformed', 'v1', 'root', 'escape', 'stopped']) 
     if (kind === 'root') f.put('proc/123/cgroup', '0::/\n');
     if (kind === 'escape') f.put('proc/123/cgroup', '0::/../../outside\n');
     if (kind === 'stopped') { f.row.status = 'exited'; f.row.pid = 0; f.put('docker.json', JSON.stringify(f.row) + '\n'); }
-    const result = run(f), sample = result.records.find(row => row.type === 'sample');
+    const result = run(f, slowStart), sample = result.records.find(row => row.type === 'sample');
     assert.equal(result.status, 0, result.stderr);
     const labels = {missing: 'containers.ts.memory_peak', malformed: 'host.pressure.memory',
       v1: 'containers.ts.cgroup_v2', root: 'containers.ts.cgroup_v2', escape: 'containers.ts.cgroup_v2',
@@ -232,9 +236,9 @@ for (const mode of ['partial', 'malformed', 'invalid-state', 'unavailable', 'tim
     if (mode === 'unavailable') f.put('bin/docker', '#!/bin/sh\necho private-token >&2\nexit 127\n');
     // exec prevents a surviving shell child; the collector must kill its timed-out Docker child.
     if (mode === 'timeout') f.put('bin/docker', '#!/bin/sh\nexec sleep 5\n');
-    const result = run(f);
+    const result = run(f, mode === 'timeout' ? [] : slowStart);
     assert.equal(result.status, 0, result.stderr);
-    assert.ok(result.elapsed < 2500, result.elapsed);
+    assert.ok(result.elapsed < (mode === 'timeout' ? 2500 : 3500), result.elapsed);
     assert.doesNotMatch(result.stdout + result.stderr, /private-token/);
     const sample = result.records.find(row => row.type === 'sample');
     assert.ok(sample.unavailable.length > 0);
