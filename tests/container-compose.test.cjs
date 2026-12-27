@@ -13,6 +13,7 @@ const localCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.over
 const serverCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.server.yaml'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-docker.yaml'), 'utf8');
 const example = fs.readFileSync(path.join(root, 'devops/.env.example'), 'utf8');
+const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
 const serverExample = example +
   '\nCOMPOSE_FILE=docker-compose.yaml:docker-compose.server.yaml\nLAMPA_IMAGE_BASE=ghcr.io/fixture/lampa\n';
 const pin = 'ghcr.io/yourok/torrserver:MatriX.150';
@@ -73,6 +74,15 @@ test('the local default builds web and API and runs only their PostgreSQL depend
   const {container_name, ...serverDatabase} = config(fixture(t)).services['lampa-db'];
   assert.equal(container_name, 'svtlvtv_lampa_db');
   assert.deepEqual(model.services['lampa-db'], serverDatabase);
+});
+
+test('Apache keeps its own scheme unless the gateway forwards exactly https', () => {
+  // the second line must follow the first, or the request scheme overwrites the forwarded one
+  const lines = dockerfile.match(/^\s*'RequestHeader .*' \\$/gm).map(line => line.trim().slice(1, -3));
+  assert.deepEqual(lines, [
+    'RequestHeader set X-Lampa-Proto "expr=%{REQUEST_SCHEME}"',
+    'RequestHeader set X-Lampa-Proto https "expr=%{HTTP:X-Forwarded-Proto} =~ /^https$/"'
+  ]);
 });
 
 test('PostgreSQL publishes port 5434 on host interfaces for Hermes', t => {

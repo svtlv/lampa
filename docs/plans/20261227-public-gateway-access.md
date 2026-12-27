@@ -72,16 +72,16 @@ The plan does these changes:
 - Modify: `Dockerfile`
 - Modify: `tests/container-compose.test.cjs`
 
-- [ ] Keep `RequestHeader set X-Lampa-Proto "expr=%{REQUEST_SCHEME}"`.
-- [ ] Add a second line after it: `RequestHeader set X-Lampa-Proto https "expr=%{HTTP:X-Forwarded-Proto} =~ /^https$/"`.
-- [ ] Add a short comment: the gateway sends this header, and other values keep the Apache scheme.
-- [ ] Add a test that reads `Dockerfile` and checks both lines and their order.
-- [ ] If a Docker daemon is available, build the image with `--build-arg domain=lampa.example.test`. The build fails without `domain`.
-- [ ] Check the built image with a header-echo container. Give it a unique name and the network alias `lampa-api`. Use a new `mktemp -d` folder, unique resource names and no published fixed port.
+- [x] Keep `RequestHeader set X-Lampa-Proto "expr=%{REQUEST_SCHEME}"`.
+- [x] Add a second line after it: `RequestHeader set X-Lampa-Proto https "expr=%{HTTP:X-Forwarded-Proto} =~ /^https$/"`.
+- [x] Add a short comment: the gateway sends this header, and other values keep the Apache scheme.
+- [x] Add a test that reads `Dockerfile` and checks both lines and their order.
+- [x] If a Docker daemon is available, build the image with `--build-arg domain=lampa.example.test`. The build fails without `domain`.
+- [x] Check the built image with a header-echo container. Give it a unique name and the network alias `lampa-api`. Use a new `mktemp -d` folder, unique resource names and no published fixed port.
   - No header gives `http`. The value `https` gives `https`. The values `ftp` and `https, http` give `http`.
   - A client `X-Lampa-Proto: https` without the forwarded header gives `http`.
   - Remove only the resources that this step made. If Docker is not available, report that this check did not run.
-- [ ] Run `node --test tests/container-compose.test.cjs`. It must pass before Task 3.
+- [x] Run `node --test tests/container-compose.test.cjs`. It must pass before Task 3.
 
 ### Task 3: Prove that the `/torrserver` base path stays
 
