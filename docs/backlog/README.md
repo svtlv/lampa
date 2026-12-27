@@ -2,6 +2,11 @@
 
 The linked record contains the requirements, status, and priority. This list does not authorize implementation or deployment.
 
+## High priority: database backup
+
+- [Add a backup service for the Lampa database](20261227-lampa-database-backup-service.md).
+  The database has no automatic backup now.
+
 ## First: connection recovery (medium)
 
 1. [Recover the Keycloak connection after a network change](20261216-keycloak-check-stale-http2-connection.md).
