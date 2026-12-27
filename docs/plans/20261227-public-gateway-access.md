@@ -149,12 +149,12 @@ No other direct call has the same defect. Calls through `Request` and `Torserver
 
 ### Task 6: Verify acceptance criteria
 
-- [ ] Run `node --test tests/*.test.cjs`.
-- [ ] Run `npx --yes acorn@8.14.0 --ecma5 --silent` for each `svtlv/*.js` file and for `app.min.js`.
-- [ ] Run `docker compose --env-file .env.example config --quiet` in `devops/`.
-- [ ] Confirm that `git diff` shows no change in `css/`, `lang/`, `index.html` or `backend/` code.
-- [ ] Confirm that `git diff app.min.js` shows only the marked patch of Task 4 and its version stamp.
-- [ ] Confirm that the diff contains no password.
+- [x] Run `node --test tests/*.test.cjs`.
+- [x] Run `npx --yes acorn@8.14.0 --ecma5 --silent` for each `svtlv/*.js` file and for `app.min.js`.
+- [x] Run `docker compose --env-file .env.example config --quiet` in `devops/`.
+- [x] Confirm that `git diff` shows no change in `css/`, `lang/`, `index.html` or `backend/` code.
+- [x] Confirm that `git diff app.min.js` shows only the marked patch of Task 4 and its version stamp.
+- [x] Confirm that the diff contains no password.
 
 ### Task 7: Update documentation
 
