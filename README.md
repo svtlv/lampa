@@ -484,6 +484,9 @@ uses the public HTTPS origin.
 
 - With auth on, `/stream` (with `play` or `m3u`) and `/play` stay open for a torrent
   that the server already has, if the caller knows its hash.
+- A video player sends no login, so it cannot add a removed torrent again. TorrServer
+  removes an idle torrent that is not saved. A copied link or a long-paused external
+  player then gets `401`. Start the file from Lampa again.
 - `/echo`, `/playlist`, `/subs` and `/gst` also need no password.
 - An HTTPS page cannot call plain-HTTP TorrServer or Jackett addresses.
 - Video through Fly uses Fly bandwidth.

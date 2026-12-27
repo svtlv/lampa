@@ -10,9 +10,9 @@ created: 2026-12-27
 
 ## Problem
 
-The settings input passes the TorrServer password to `Storage.set` (`app.min.js:65431`).
+The settings input passes the TorrServer password to `Storage.set` (`app.min.js:65460`).
 When local storage exceeds its quota, `Storage.set` logs the raw value
-(`app.min.js:66669`).
+(`app.min.js:66698`).
 
 The bundle replaces `console.log` with its own logger. The logger keeps each message for
 the in-app console. Thus the password can show there and in the browser console.

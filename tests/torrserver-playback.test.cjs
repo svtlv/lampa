@@ -224,6 +224,37 @@ test('preload progress extends the idle deadline; direct play bypasses loader', 
   assert.equal(p.loaders.length, 1);
 });
 
+const playUrl = 'http://server/stream/movie?link=shared&index=1&play';
+
+for (const outcome of ['success', 'fail']) test('direct play with auth restores the torrent before the player starts: ' + outcome, () => {
+  const p = page(); p.settings.torrserver_auth = true; p.preload(undefined, playUrl);
+  assert.equal(p.requests.length, 1);
+  assert.equal(p.requests[0].url, playUrl.replace('&play', '&stat'));
+  assert.equal(p.played.length, 0);
+  p.requests[0][outcome]({}); p.requests[0].success({}); p.requests[0].fail();
+  assert.deepEqual(p.played, ['run']); assert.equal(p.stopCount, 1); assert.equal(p.requests[0].cleared, true);
+});
+
+for (const end of ['cancel', 'close', 'replace', 'new-preload']) test('direct play with auth ' + end + ' rejects late replies', () => {
+  const p = page(); p.settings.torrserver_auth = true; p.open();
+  p.preload(() => p.played.push('old'), playUrl);
+  const request = p.requests.at(-1);
+  if (end === 'cancel') p.loaders.at(-1)();
+  if (end === 'close') p.modals[0].onBack();
+  if (end === 'replace') p.open('other');
+  if (end === 'new-preload') p.preload(() => p.played.push('new'), playUrl);
+  request.success({}); request.fail();
+  assert.deepEqual(p.played, []); assert.equal(request.cleared, true);
+});
+
+test('direct play sends no extra request without auth or for another address', () => {
+  const p = page(); p.preload(undefined, playUrl);
+  p.settings.torrserver_auth = true;
+  p.preload(undefined, 'http://other/stream/movie?link=shared&index=1&play');
+  p.preload(undefined, 'http://server/gst/shared/master.m3u8?index=1&audio=0');
+  assert.deepEqual(p.played, ['run', 'run', 'run']); assert.equal(p.requests.length, 0); assert.equal(p.loaders.length, 0);
+});
+
 test('two clients sharing a hash survive one dialog close, timeout and preload cancellation', () => {
   const shared = server(), a = page(shared), b = page(shared);
   a.preload(() => { shared.play('a'); }); a.requests[0].success({preload_size: 100, preloaded_bytes: 100});
