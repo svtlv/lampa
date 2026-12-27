@@ -157,6 +157,7 @@ var storageKeyPatterns = []*regexp.Regexp{
 // their known bases, not arbitrary values flowing through Storage(name). Plugin
 // and remote-configuration keys remain local unless explicitly classified.
 var auditedStorageLiterals = []string{
+	"search_history",         // SearchHistory uses NAME and adds the active CUB profile id.
 	"account_timeline_sync",  // Tracker appends the active CUB profile id.
 	"account_bookmarks_sync", // CUB's IndexedDB bookmark version tracker.
 	"content_rows",           // SettingsApi and Storage append each installed row's name.

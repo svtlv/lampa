@@ -66,6 +66,8 @@
     ],
     "connection": [
       "cub_domain",
+      "cub_domain_prefer",
+      "cub_mirror_mode",
       "cub_mirrors",
       "parser_use_link",
       "parser_website_url",
@@ -79,7 +81,8 @@
       "tmdb_proxy_image",
       "torrserver_gts",
       "torrserver_preload",
-      "torrserver_savedb"
+      "torrserver_savedb",
+      "torrent_server_other"
     ],
     "external": [
       "account_achievements_queue",
@@ -100,6 +103,8 @@
       "terminal_access"
     ],
     "cache": [
+      "_id_",
+      "_value_",
       "account_export_fail_*",
       "achievements_group_*",
       "activity",
@@ -186,6 +191,7 @@
       "is_true_mobile",
       "jassub_path",
       "keyboard_default_lang",
+      "keyboard_order",
       "keyboard_type",
       "light_version",
       "mask",
@@ -259,6 +265,12 @@
     "torrserver_password"
   ],
   "notes": {
+    "_id_": "In-memory StorageWorker identifier fragment. It is not a top-level storage key. Keep it out of account export.",
+    "_value_": "In-memory StorageWorker value identifier fragment. It is not a top-level storage key. Keep it out of account export.",
+    "cub_domain_prefer": "Preferred CUB mirror for this device network. Keep it local with cub_domain.",
+    "cub_mirror_mode": "Device-local developer choice for fixed or automatic CUB mirror selection. Do not export it.",
+    "keyboard_order": "Keyboard layout order depends on the device input method. Keep it local.",
+    "torrent_server_other": "Custom torrent-server address used to identify streams. Keep it connection-local. Do not add it to account export.",
     "account_achievements_queue": "Pending CUB achievement events belong to the CUB account and profile. The client sends these events to achievements/event. Keep this queue out of Svtlv account export to prevent duplicate events on another device.",
     "achievements_group_*": "Translation-key prefix for achievement group titles. It is not a storage key. Keep it out of account export.",
     "profile_*": "Object member names for CUB profile row order in content_rows_main_order. This prefix is not a top-level storage key. The inventory detects its quoted concatenation. Keep it out of account export.",
