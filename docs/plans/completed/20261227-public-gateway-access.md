@@ -161,16 +161,16 @@ No other direct call has the same defect. Calls through `Request` and `Torserver
 **Files:**
 - Modify: `README.md`, `backend/README.md`, `CLAUDE.md`, `AGENTS.md`
 
-- [ ] README, before the deployment: create `/home/deploy/svtlvtv/torrserver/config/accs.db`.
+- [x] README, before the deployment: create `/home/deploy/svtlvtv/torrserver/config/accs.db`.
   - Give commands that read the password with `read -s`, write valid JSON, set mode `600` and check the JSON.
   - Tell the user that a change needs a TorrServer restart.
-- [ ] README, after the deployment: give these checks. Run them on all three routes: LAN, Tailscale and public.
+- [x] README, after the deployment: give these checks. Run them on all three routes: LAN, Tailscale and public.
   - `GET /play/0000000000000000000000000000000000000000/1` without a login must give `401`. The code `500` shows that auth is off.
   - `POST /torrents` with `{"action":"list"}` without a login must give `401`.
   - The same request with `curl -u <user>` must give `200`. `curl` asks for the password.
   - Do not use `/echo` to check the password, because it accepts any password.
-- [ ] README, deployment order: keep the public TorrServer route disabled until both authentication checks pass on LAN and Tailscale. Disable it again before a rollback.
-- [ ] README, client setup: enter the login in Lampa. Lampa has only two links, link 1 and link 2.
+- [x] README, deployment order: keep the public TorrServer route disabled until both authentication checks pass on LAN and Tailscale. Disable it again before a rollback.
+- [x] README, client setup: enter the login in Lampa. Lampa has only two links, link 1 and link 2.
   - The public address is `https://svtlvtv.fly.dev/torrserver`.
   - A public path must not end in `/ts`, because search removes that suffix.
   - My Torrents uses one membership ID for each URL and reads only the two configured IDs (`svtlv/torrserver-ownership.js:152` and `:336`).
@@ -179,20 +179,20 @@ No other direct call has the same defect. Calls through `Request` and `Torserver
   - If it replaces the Tailscale link, memberships recorded only under the Tailscale address disappear from My Torrents.
   - This applies to account and guest memberships. They are not deleted and show again when the old address is restored.
   - Other TorrServer API clients now need the login.
-- [ ] README, gateway requirements: remove the `/torrserver` prefix, keep `Host`, set `X-Forwarded-Proto: https` and pass `Authorization`.
-- [ ] README, limits:
+- [x] README, gateway requirements: remove the `/torrserver` prefix, keep `Host`, set `X-Forwarded-Proto: https` and pass `Authorization`.
+- [x] README, limits:
   - `/stream` and `/play` stay open for a known hash. `/playlist`, `/subs` and `/gst` also need no password.
   - An HTTPS page cannot call plain-HTTP TorrServer or Jackett addresses.
   - Video through Fly uses Fly bandwidth.
   - Use a strong password, because the public address has no login rate limit in Lampa.
   - The TorrServer web page does not work below `/torrserver`. Open it through LAN or Tailscale.
-- [ ] README, optional password-free Tailscale route: describe a small proxy that adds the `Authorization` header. Bind it to `127.0.0.1` and publish it with `tailscale serve`. State that each tailnet device then needs no password. Do not build it.
-- [ ] `backend/README.md`: add the redirect URI `https://svtlvtv.fly.dev/api/v1/auth/callback` and the post-logout URI `https://svtlvtv.fly.dev/`. The user configures the Keycloak client.
-- [ ] `backend/README.md`: explain the `X-Forwarded-Proto` rule.
-- [ ] `CLAUDE.md` and `AGENTS.md`: record the auth, `accs.db`, forwarded scheme and `/torrserver` rules.
-- [ ] `CLAUDE.md` and `AGENTS.md`: add the subtitle font login patch to the patches to apply again after an upstream update.
-- [ ] Run `node --test tests/*.test.cjs`. It must pass.
-- [ ] Move this plan to `docs/plans/completed/`.
+- [x] README, optional password-free Tailscale route: describe a small proxy that adds the `Authorization` header. Bind it to `127.0.0.1` and publish it with `tailscale serve`. State that each tailnet device then needs no password. Do not build it.
+- [x] `backend/README.md`: add the redirect URI `https://svtlvtv.fly.dev/api/v1/auth/callback` and the post-logout URI `https://svtlvtv.fly.dev/`. The user configures the Keycloak client.
+- [x] `backend/README.md`: explain the `X-Forwarded-Proto` rule.
+- [x] `CLAUDE.md` and `AGENTS.md`: record the auth, `accs.db`, forwarded scheme and `/torrserver` rules.
+- [x] `CLAUDE.md` and `AGENTS.md`: add the subtitle font login patch to the patches to apply again after an upstream update.
+- [x] Run `node --test tests/*.test.cjs`. It must pass.
+- [x] Move this plan to `docs/plans/completed/`.
 
 ## Post-Completion
 
