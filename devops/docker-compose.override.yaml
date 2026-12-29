@@ -1,0 +1,16 @@
+# Compose loads this file automatically for local builds.
+services:
+  lampa-web:
+    image: lampa-web:dev
+    build:
+      context: ..
+      args:
+        domain: localhost:8092
+        prefix: http://
+      dockerfile: Dockerfile
+
+  lampa-api:
+    image: lampa-api:dev
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
