@@ -13,6 +13,7 @@ const localCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.over
 const serverCompose = fs.readFileSync(path.join(root, 'devops/docker-compose.server.yaml'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/deploy-docker.yaml'), 'utf8');
 const example = fs.readFileSync(path.join(root, 'devops/.env.example'), 'utf8');
+const dockerfile = fs.readFileSync(path.join(root, 'Dockerfile'), 'utf8');
 const serverExample = example +
   '\nCOMPOSE_FILE=docker-compose.yaml:docker-compose.server.yaml\nLAMPA_IMAGE_BASE=ghcr.io/fixture/lampa\n';
 const pin = 'ghcr.io/yourok/torrserver:MatriX.150';
@@ -75,6 +76,17 @@ test('the local default builds web and API and runs only their PostgreSQL depend
   assert.deepEqual(model.services['lampa-db'], serverDatabase);
 });
 
+test('Apache keeps its own scheme unless the gateway forwards exactly https', () => {
+  // public sign-in builds the origin from the browser Host
+  assert.match(dockerfile, /^\s*'ProxyPreserveHost On' \\$/m);
+  // the second line must follow the first, or the request scheme overwrites the forwarded one
+  const lines = dockerfile.match(/^\s*'RequestHeader .*' \\$/gm).map(line => line.trim().slice(1, -3));
+  assert.deepEqual(lines, [
+    'RequestHeader set X-Lampa-Proto "expr=%{REQUEST_SCHEME}"',
+    'RequestHeader set X-Lampa-Proto https "expr=%{HTTP:X-Forwarded-Proto} =~ /^https$/"'
+  ]);
+});
+
 test('PostgreSQL publishes port 5434 on host interfaces for Hermes', t => {
   const database = config(fixture(t)).services['lampa-db'];
   assert.equal(database.ports.length, 1);
@@ -94,10 +106,11 @@ test('TorrServer retains its image, runtime, data, public TCP port and both netw
   assert.deepEqual(server.environment, {
     TS_CONF_PATH: '/opt/ts/config', TS_LOG_PATH: '/opt/ts/log',
     TS_TORR_DIR: '/opt/ts/torrents', TS_PORT: '8090', TS_DONTKILL: '1',
-    GODEBUG: 'madvdontneed=1'
+    TS_HTTPAUTH: '1', GODEBUG: 'madvdontneed=1'
   });
-  // Use the vendor entrypoint unchanged; no auth flags, migration or settings rewrite.
-  for (const key of ['command', 'entrypoint', 'depends_on', 'cpus', 'pids_limit', 'deploy']) {
+  // Use the vendor entrypoint unchanged; TS_HTTPAUTH is its only auth switch.
+  // No command-line flags, injected credentials, migration or settings rewrite.
+  for (const key of ['command', 'entrypoint', 'depends_on', 'cpus', 'pids_limit', 'deploy', 'configs', 'secrets']) {
     assert.ok(server[key] == null, key);
   }
   // CacheSize is per torrent; the container cap bounds the whole process without swap.
@@ -121,6 +134,14 @@ test('TorrServer retains its image, runtime, data, public TCP port and both netw
   assert.equal(model.networks.monitoring_external.external, true);
   assert.equal(model.services['lampa-web'].ports[0].published, '8092');
   assert.deepEqual(Object.keys(model.volumes), ['lampa_db_data']);
+});
+
+test('the server Compose file holds no TorrServer password or accs.db content', () => {
+  // the account file lives only on the server; comments may name it, settings must not
+  const settings = serverCompose.replace(/^\s*#.*$/gm, '');
+  assert.doesNotMatch(settings, /password|accs\.db/i);
+  // accs.db is a {"user":"password"} object, which must not appear even in a comment
+  assert.doesNotMatch(serverCompose, /\{\s*"[^"\n]*"\s*:\s*"[^"\n]*"/);
 });
 
 test('TorrServer liveness uses only the bounded credential-free version endpoint', t => {

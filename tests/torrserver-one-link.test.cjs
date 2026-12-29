@@ -12,6 +12,7 @@ const storageListener = storageExport[1].match(/\blistener: ([\w$]+)/)[1];
 const storageStart = bundle.lastIndexOf('\n  var ' + storageListener + ' = ', storageExport.index);
 const storageModule = bundle.slice(storageStart, storageExport.index + storageExport[0].length);
 const storageSubscribe = storageModule.match(/var [\w$]+ = ([\w$]+)\(\);/)[1];
+const base64Module = bundle.match(/  var Base64 = \{[\s\S]*?\n  \};/)[0];
 const torrserverExport = bundle.match(/  var Torserver = \{([\s\S]*?)\n  \};/)[1];
 const torrserverURL = torrserverExport.match(/\burl: ([\w$]+)/)[1];
 const torrserverNetwork = source('my').match(/torrserverRequest\(([\w$]+),/)[1];
@@ -49,9 +50,10 @@ function device(values = {}, options = {}) {
     readed: {}, reserve: options.reserve || {},
     Arrays: {isObject: v => !!v && typeof v === 'object' && !Array.isArray(v), isArray: Array.isArray},
     Noty: {show: message => notices.push(message)},
-    Base64: {encode: text => Buffer.from(text).toString('base64')},
     values: {}, defaults: {torrserver_auth: false, torrserver_preload: false, torrserver_gts: false}
   });
+  // Send the login with the bundle's own encoder, not with Node's.
+  vm.runInContext(base64Module, context);
   // Include Storage's private state/helpers and finish its reserve-loading phase.
   context[storageSubscribe] = () => ({send() {}});
   context.Cache = {getData: () => ({then(next) { next([]); return {catch() {}}; }})};
@@ -77,9 +79,10 @@ function device(values = {}, options = {}) {
   return {items, writes, notices, context, options, set};
 }
 
-const basicAuth = 'Basic ' + Buffer.from('user:pass').toString('base64');
+// Digits with leading zeros must stay text: Storage.get would turn 0042 into 42.
+const basicAuth = 'Basic ' + Buffer.from('0042:007').toString('base64');
 const endpoints = {torrserver_url: 'http://first', torrserver_url_two: 'http://second'};
-const credentials = {torrserver_auth: 'true', torrserver_login: 'user', torrserver_password: 'pass'};
+const credentials = {torrserver_auth: 'true', torrserver_login: '0042', torrserver_password: '007'};
 
 test('original settings controls retain their order, labels and remote selectors', () => {
   const line = bundle.split('\n').find(line => line.startsWith('  var ') && line.includes('data-name=\\"torrserver_url\\"'));
@@ -92,6 +95,10 @@ test('original settings controls retain their order, labels and remote selectors
   ]);
   for (const suffix of ['one', 'two']) {
     assert.ok(html.includes('#{settings_server_link_' + suffix + '_descr}'));
+  }
+  // Without data-string the input editor shows 0042 as 42 and can save that value.
+  for (const name of ['torrserver_login', 'torrserver_password']) {
+    assert.ok(html.includes('data-name="' + name + '" data-string="true"'), name);
   }
   const d = device();
   assert.equal(d.context.Storage.field('torrserver_use_link'), 'one');
@@ -187,6 +194,26 @@ for (const selection of ['one', 'two']) {
   }
 }
 
+test('the keyboard log does not contain the typed value', () => {
+  const handler = bundle.match(/input\.on\('keyup', (function \(e\) \{\n          if \(time_focus[\s\S]*?\n        \})\);/)[1];
+  const logs = [];
+  const sent = [];
+  let blurred = 0;
+  const context = vm.createContext({
+    time_focus: 0, height: 0, params: {},
+    window: {innerHeight: 0},
+    console: {log: (...args) => logs.push(args)},
+    input: {val: () => 'secret-value', blur: () => blurred++},
+    _this: {listener: {send: name => sent.push(name)}},
+    Utils$1: {isTouchDevice: () => false},
+    Platform: {screen: () => false}
+  });
+  vm.runInContext('(' + handler + ')', context)({keyCode: 13, target: {selectionStart: 0}, preventDefault() {}});
+  assert.equal(blurred, 1);
+  assert.deepEqual(sent, ['enter']);
+  assert.deepEqual(logs, [['Keyboard', 'blur key:', 13]]);
+});
+
 test('authentication toggle and explicit request headers retain their behavior', () => {
   const d = device({...endpoints, ...credentials, torrserver_auth: 'false', torrserver_use_link: 'two'});
   const headers = [];
@@ -235,7 +262,7 @@ for (const selection of [undefined, 'one', 'two', 'invalid']) {
         const status = (selection === undefined || selection === 'one' ? one : two) || effective;
         d.open();
         d.enter();
-        assert.deepEqual(d.speeds, effective ? [{url: effective + '/download/300', login: 'user', password: 'pass'}] : []);
+        assert.deepEqual(d.speeds, effective ? [{url: effective + '/download/300', login: '0042', password: '007'}] : []);
         assert.deepEqual(d.statusCalls.map(call => call[0]), status ? [status] : []);
         if (status) assert.equal(d.statusCalls[0][1].headers.Authorization, basicAuth);
         assert.ok(d.queries.includes('[data-name="torrserver_url_two"]'), 'speed button follows the second input');
@@ -511,3 +538,78 @@ test('late GStreamer discovery from a previous route cannot enable it on the fal
   d.requests[3].success('echo');
   assert.equal(d.context.Torserver.gstExist(), true);
 });
+
+test('the public /torrserver base path stays in API and stream requests', () => {
+  const base = 'https://svtlvtv.fly.dev/torrserver';
+  const d = routedDevice({...credentials, torrserver_url: base, torrserver_url_two: ''});
+  d.context.Torserver.my(() => {}, () => assert.fail('unexpected failure'));
+  assert.equal(d.requests[0].url, base + '/torrents');
+  assert.equal(d.requests[0].headers.Authorization, basicAuth);
+  const stream = base + '/stream/movie.mkv?link=hash&index=1&';
+  assert.equal(d.context.Torserver.stream('folder/movie.mkv', 'hash', 1), stream + 'play');
+  d.set('torrserver_preload', 'true');
+  assert.equal(d.context.Torserver.stream('folder/movie.mkv', 'hash', 1), stream + 'preload');
+});
+
+test('auth stays below the public /torrserver path on the shared Lampa origin', () => {
+  const origin = 'https://svtlvtv.fly.dev';
+  for (const link of [origin + '/torrserver', origin + '/torrserver/']) {
+    const d = device({...credentials, torrserver_url: link, torrserver_url_two: ''});
+    vm.runInContext(source('beforeSend', '        '), d.context);
+    const headersFor = path => {
+      const headers = [];
+      d.context.params = {url: origin + path};
+      d.context.beforeSend({setRequestHeader: (...args) => headers.push(args)});
+      return headers;
+    };
+    for (const path of ['/torrserver', '/torrserver/torrents', '/torrserver/stream/a.mkv?link=hash&index=1&preload',
+      '/torrserver/stream/a.mkv?link=hash&index=1&stat']) {
+      assert.deepEqual(headersFor(path), [['Authorization', basicAuth]], link + ' ' + path);
+    }
+    for (const path of ['/', '/api/v1/session', '/torrserver-other/torrents']) {
+      assert.deepEqual(headersFor(path), [], link + ' ' + path);
+    }
+  }
+});
+
+test('subtitle font reads use &play and send no login', async () => {
+  const base = 'https://svtlvtv.fly.dev/torrserver';
+  const d = device({...credentials, torrserver_url: base, torrserver_url_two: ''});
+  const requests = [];
+  d.context.Torserver = {url: d.context[torrserverURL]};
+  d.context.fetch = (url, options) => {
+    requests.push({url, options});
+    return Promise.resolve({ok: true, status: 206, arrayBuffer: () => Promise.resolve(new ArrayBuffer(2))});
+  };
+  vm.runInContext(source('base$1') + source('url$1') + source('range') + source('full$2'), d.context);
+  const link = d.context.url$1('hash', {id: 3, path: 'fonts/my font.ttf'});
+  assert.equal(link, base + '/stream/my%20font.ttf?link=hash&index=3&play');
+  await d.context.range(link, 0, 2);
+  await d.context.full$2(link);
+  assert.deepEqual(requests.map(request => request.url), [link, link]);
+  assert.deepEqual(requests.map(request => ({...request.options.headers})), [{Range: 'bytes=0-1'}, {}]);
+});
+
+for (const auth of ['true', 'false']) {
+  test('subtitle font file list sends the login only when authentication is on: ' + auth, async () => {
+    const base = 'https://svtlvtv.fly.dev/torrserver';
+    const d = device({...credentials, torrserver_auth: auth,
+      torrserver_url: base, torrserver_url_two: ''});
+    const requests = [];
+    d.context.Torserver = {url: d.context[torrserverURL]};
+    d.context.fetch = (url, options) => {
+      requests.push({url, options});
+      return Promise.resolve({ok: true, json: () => Promise.resolve({file_stats: [{id: 1, path: 'font.ttf', length: 2}]})});
+    };
+    vm.runInContext(source('base$1') + source('listFiles'), d.context);
+    const files = await d.context.listFiles('hash');
+    assert.deepEqual(Array.from(files, file => ({...file})), [{id: 1, path: 'font.ttf', length: 2}]);
+    assert.equal(requests.length, 1);
+    const {url, options} = requests[0];
+    assert.equal(url, base + '/torrents');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), {action: 'get', hash: 'hash'});
+    if (auth === 'true') assert.deepEqual({...options.headers}, {Authorization: basicAuth});
+    else assert.equal(Object.hasOwn(options, 'headers'), false);
+  });
+}

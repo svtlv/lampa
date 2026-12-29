@@ -177,14 +177,10 @@ The workflow has a single input:
 | --- | --- | --- |
 | `environment` | `Production` | `lampa-api` environment written to the server `.env` as `LAMPA_ENVIRONMENT`: `Development`, `Test` or `Production`. Development is for a local `go run` only (a container cannot reach the database), so the workflow rejects it before building or stopping anything |
 
-`Test` currently has a localhost public origin for local Compose. Set a reachable
-Test origin in `appsettings.Test.json` before dispatching a Test server deploy.
-
 The workflow performs the following operations:
 
 1. Validates the branch and all required repository secrets and variables,
-   including the format of `LAMPA_DB_PASSWORD` and `LAMPA_API_DATA_KEY`, and
-   reads the selected `Authentication.PublicURL` from the appsettings files.
+   including the format of `LAMPA_DB_PASSWORD` and `LAMPA_API_DATA_KEY`.
 2. Builds `ghcr.io/<owner>/lampa-web` and `ghcr.io/<owner>/lampa-api` and publishes
    them to GitHub Container Registry (GHCR) with the branch, `<branch>-<sha>` and
    `latest` tags.
@@ -214,7 +210,9 @@ The target server must have:
 - TCP ports `8090` and `9117` and container names `torrserver` and `jackett`
   available for their Compose services, with the persistent bind directories available;
 - a `svtlv-lampa` client in the Svtlv Keycloak realm, set up as described in
-  [`backend/README.md`](backend/README.md#keycloak-prerequisites).
+  [`backend/README.md`](backend/README.md#keycloak-prerequisites);
+- `torrserver/config/accs.db` below `DEPLOY_DIR`, and `python3` and root access to
+  create it; see [TorrServer password file](#torrserver-password-file).
 
 Local Compose and automated deployments use port `8092` because port `8080` is
 already used by Keycloak on the Svtlv server. The API publishes no port; it is
@@ -248,13 +246,70 @@ out the repository and push the images produced by the workflow.
 
 The workflow hardcodes `svtlv:8092` and `http://` in the MSX build, connects to
 `svtlv` over Tailscale, and publishes the released web service as `8092:80` on all
-host interfaces. The public URL and Keycloak Authority are checked into
-the environment-specific appsettings files.
+host interfaces. The Keycloak Authority is checked into the environment-specific
+appsettings files. The API takes the public origin from each request.
+
+### TorrServer password file
+
+The server Compose file turns on TorrServer HTTP Basic auth (`TS_HTTPAUTH=1`).
+TorrServer reads the users from `accs.db` in its config directory. Create this
+file **before the deployment**. If the file is missing or unreadable, `/stream`
+and `/play` accept any torrent without a login, and the deployment does not stop.
+
+First, sign in to the server as `SSH_USER` and create the deployment directory.
+If a root shell creates it, root owns it, and the workflow cannot copy its files
+there.
+
+```bash
+mkdir -p /home/deploy/svtlvtv
+```
+
+TorrServer runs as root and owns its config directory, so open a root shell next:
+
+```bash
+sudo -i
+```
+
+Then run these commands in the root shell. The user name must not contain `:`.
+Do not put a space or a byte order mark (U+FEFF) at the start or the end of the
+user name or the password, because Lampa removes it when you edit the value. Do
+not use emoji or other characters above U+FFFF, because Lampa encodes them
+incorrectly and cannot sign in. Use a strong password.
+
+```bash
+TS_DIR=/home/deploy/svtlvtv/torrserver/config
+TS_NEW= # cleanup removes only the file from this attempt
+read -r -p 'TorrServer user: ' TS_USER &&
+  IFS= read -r -s -p 'TorrServer password: ' TS_PASSWORD && echo &&
+  mkdir -p "$TS_DIR" &&
+  TS_NEW=$(mktemp "$TS_DIR/accs.db.XXXXXX") && # mode 600
+  printf '%s' "$TS_PASSWORD" |
+  python3 -c 'import json, sys; json.dump({sys.argv[1]: sys.stdin.read()}, sys.stdout)' "$TS_USER" > "$TS_NEW" &&
+  python3 -c 'import json, sys; users = json.load(open(sys.argv[1])); sys.exit(not (users and all(u and u == u.strip() == u.strip("\ufeff") and ":" not in u for u in users) and all(p and p == p.strip() == p.strip("\ufeff") for p in users.values()) and max("".join(users) + "".join(users.values())) <= "\uffff"))' "$TS_NEW" &&
+  [ ! -d "$TS_DIR/accs.db" ] && # mv would put the file inside it
+  mv "$TS_NEW" "$TS_DIR/accs.db" &&
+  echo OK || { rm -f "$TS_NEW"; echo FAILED; }
+unset TS_PASSWORD
+```
+
+If an input ends before you press Enter, the commands stop. Otherwise, they write
+a temporary file and check it. Only a valid file replaces
+`accs.db`, and the commands print `OK`. If they print `FAILED`, an existing
+`accs.db` does not change. If `accs.db` is a directory, the commands print
+`FAILED`; remove the directory and run them again. The output does not show the
+password.
+TorrServer reads `accs.db` only at start. After each change, restart it with
+`docker restart torrserver`. A restart interrupts playback; see
+[Operations](#operations) for a graceful shutdown.
 
 ### Run a deployment
 
 The workflow file must exist on the repository's default branch before GitHub shows
 the **Run workflow** button. Once it is available:
+
+Before the first deployment, create the [TorrServer password file](#torrserver-password-file)
+and keep the public TorrServer route of the gateway disabled. See
+[Public access through the gateway](#public-access-through-the-gateway).
 
 1. Open the repository on GitHub.
 2. Select **Actions → Build and Deploy Lampa**.
@@ -329,6 +384,156 @@ After an upgrade, compare retained settings, saved torrents, indexers and creden
 privately and check the affected client operation. Do not put configuration exports
 or credentials in Git or shared logs. See [Operations](#operations) for safe changes.
 
+### Public access through the gateway
+
+The public address is `https://svtlvtv.fly.dev`. The gateway is in the
+`svtlv-gateway` repository. It ends TLS and reaches the server over Tailscale.
+
+```text
+browser --HTTPS--> Fly gateway --HTTP over Tailscale--> svtlv:8092  Lampa       (path /)
+                        |
+                        +-------HTTP over Tailscale--> svtlv:8090  TorrServer  (path /torrserver/)
+
+LAN or Tailscale --HTTP--> svtlv:8092 and svtlv:8090
+```
+
+**Note:** Lampa is open on each route. TorrServer asks for its password on each route.
+
+#### Deployment order
+
+1. Keep the public TorrServer route of the gateway disabled.
+2. Create the [TorrServer password file](#torrserver-password-file).
+3. Set up the Keycloak client for the public address; see
+   [`backend/README.md`](backend/README.md#keycloak-prerequisites).
+4. Deploy.
+5. Run the [access checks](#access-checks) on LAN and Tailscale. Do not continue if a check fails.
+6. Enable the public TorrServer route in the gateway. The route must meet all
+   [gateway requirements](#gateway-requirements), with the security headers.
+7. Run the access checks on the public address.
+
+Disable the public route again **before a rollback**. A version without
+`TS_HTTPAUTH` leaves TorrServer open.
+
+#### Access checks
+
+Run the checks on all three routes. Set `TS_URL` to one route at a time:
+`http://<server LAN address>:8090`, `http://svtlv:8090` or
+`https://svtlvtv.fly.dev/torrserver`.
+
+```bash
+TS_URL=http://svtlv:8090
+read -r -p 'TorrServer user: ' TS_USER
+
+# no login: must print 401
+curl -s -o /dev/null -w '%{http_code}\n' "$TS_URL/play/0000000000000000000000000000000000000000/1"
+
+# no login: must print 401
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' \
+  -d '{"action":"list"}' "$TS_URL/torrents"
+
+# with login: curl asks for the password; must print 200
+curl -s -o /dev/null -w '%{http_code}\n' -u "$TS_USER" -H 'Content-Type: application/json' \
+  -d '{"action":"list"}' "$TS_URL/torrents"
+```
+
+On the public address, check the security headers too:
+
+```bash
+curl -s -D - -o /dev/null https://svtlvtv.fly.dev/torrserver/echo |
+  grep -i -E '^(content-security-policy|x-content-type-options):'
+```
+
+The output must show `Content-Security-Policy: sandbox` and
+`X-Content-Type-Options: nosniff`. Disable the route if a header is missing.
+
+A `500` from the `/play` check shows that auth is off for `/play`. Check
+`accs.db` and restart TorrServer. Do not use `/echo` to check the password,
+because `/echo` accepts any password.
+
+#### Client setup
+
+In Lampa, open **Settings → TorrServer**. Turn on **Password login** and enter
+the login and password. Lampa has only two links, **Main Link** and
+**Additional link**. The public TorrServer address is
+`https://svtlvtv.fly.dev/torrserver`. Enter it without a trailing slash, or
+playback requests get a `//stream/` path. A public path must not end in `/ts`,
+because search removes that suffix.
+
+A browser keeps Lampa data separately for each Lampa address. Lampa at
+`https://svtlvtv.fly.dev` does not see guest settings or guest memberships that
+you saved at a LAN or Tailscale address. Sign in to get your synced settings and
+account memberships. A guest must enter the TorrServer settings again.
+
+My Torrents records one membership ID for each URL and reads only the IDs of the
+two configured links. Select the link for the public address with care:
+
+| Where you put the public address | Effect on My Torrents |
+| --- | --- |
+| In an empty link | The current memberships stay visible |
+| Instead of the LAN link | Memberships recorded only under the LAN address disappear |
+| Instead of the Tailscale link | Memberships recorded only under the Tailscale address disappear |
+
+This applies to account and guest memberships. They are not deleted and show
+again when you restore the old address. For a signed-in user, the two links sync
+to the other devices.
+
+Other TorrServer API clients now need the login.
+
+#### Gateway requirements
+
+For the TorrServer route, the gateway must:
+
+- match `/torrserver` and `/torrserver/*`. Lampa checks the link status with
+  `/torrserver` without a final `/`;
+- remove the `/torrserver` prefix, and send the bare path as `/`;
+- keep the `Host` header;
+- set `X-Forwarded-Proto: https`;
+- pass the `Authorization` header;
+- add `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff` to
+  each response.
+
+The two response headers are a security requirement. TorrServer sends an `.html`
+or `.svg` file from a torrent as a web page, and `/stream` needs no password for a
+known hash. On the public address, Lampa and TorrServer share one origin. Without
+`sandbox`, a script in such a file can read the Lampa storage, with the TorrServer
+password, and can call the API with your session.
+
+The Lampa route also needs `Host` and `X-Forwarded-Proto: https`, so that sign-in
+uses the public HTTPS origin.
+
+#### Limits
+
+- With auth on, `/stream` (with `play` or `m3u`) and `/play` stay open for a torrent
+  that the server already has, if the caller knows its hash.
+- A video player sends no login, so it cannot add a removed torrent again. TorrServer
+  removes an idle torrent that is not saved. A copied link or a long-paused external
+  player then gets `401`. Start the file from Lampa again.
+- `/echo`, `/playlist`, `/subs` and `/gst` also need no password.
+- A LAN address uses plain HTTP. Lampa and the access checks send the TorrServer
+  login and password on it in readable form. A person who can read that traffic can
+  then use them on the public address. Run the LAN checks only on a LAN that you
+  trust.
+- To select another link does not protect the password. When the selected link
+  fails, Lampa sends the login and password to the other link. Before you use a
+  network that you do not trust, remove each plain-HTTP LAN address from both links.
+  Keep a Tailscale address only while Tailscale is connected. For a signed-in user,
+  a removed link is also removed on the other devices.
+- An HTTPS page cannot call plain-HTTP TorrServer or Jackett addresses.
+- Video through Fly uses Fly bandwidth.
+- Use a strong password, because Lampa adds no login rate limit on the public address.
+- The TorrServer web page does not work below `/torrserver`. Open it through LAN
+  or Tailscale.
+- MSX setup does not work from the public address, because `msx/start.json` points
+  to `http://svtlv:8092`.
+
+#### Optional: Tailscale route without a password
+
+This repository does not build this route. To use TorrServer from your tailnet
+without a password, run a small proxy on the server that adds the
+`Authorization` header to each request to TorrServer. Bind the proxy to
+`127.0.0.1` only and publish it with `tailscale serve`. Keep the proxy
+credentials out of Git. **Each device in the tailnet then needs no password.**
+
 ### Operations
 
 `devops/docker-compose.yaml` and `devops/docker-compose.server.yaml` define server images, paths, ports and runtime settings.
@@ -402,7 +607,9 @@ settings or establish supported capacity.
 
 The workflow has no rollback inputs. To roll back, revert the offending commit on
 `svtlvtv` and start the workflow again; it rebuilds and deploys `latest`. The
-`lampa_db_data` volume survives redeployments.
+`lampa_db_data` volume survives redeployments. If the gateway publishes
+TorrServer, disable that route first: a version without `TS_HTTPAUTH` leaves
+TorrServer open.
 
 Reverting a vendor image does not restore bind data rewritten by the newer binary.
 Stop writers, preserve post-upgrade state, and restore a verified compatible backup

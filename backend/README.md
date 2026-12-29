@@ -85,7 +85,8 @@ the files are the single source of non-secret settings.
 | `Authentication.Keycloak.RequireHttpsMetadata` | `false` | Production sets `true`, requiring an HTTPS Authority |
 
 The login and logout return URLs use the host and scheme of each browser request. Apache preserves
-the browser's Host and replaces `X-Lampa-Proto` with its own request scheme before proxying the API.
+the browser's Host and replaces `X-Lampa-Proto` before proxying the API; see
+[Browser-facing origin](#browser-facing-origin) for the scheme rule.
 The API rejects malformed hosts, compares a supplied `Origin` with that request origin on writes,
 and marks cookies `Secure` for HTTPS. Each host gets its own host-only cookie. Register every
 browser-facing origin separately in Keycloak; do not use a wildcard redirect URI.
@@ -101,7 +102,8 @@ The environment comes from `LAMPA_ENVIRONMENT`:
 Secrets are `{ENV_VAR}` placeholders, resolved from the environment in a fixed order
 (`Database.Password`, `DataKey`, `Authentication.Keycloak.ClientSecret`); only
 those three keys are resolved, so a new placeholder needs its own entry in `config.Load`.
-The public URL and Keycloak Authority are checked-in settings selected by `LAMPA_ENVIRONMENT`.
+The Keycloak Authority is a checked-in setting selected by `LAMPA_ENVIRONMENT`. There is no
+public URL setting: the API takes the browser-facing origin from each request.
 An unset or empty secret variable
 fails startup with a message naming the variable and the key path, never the value. The
 startup log prints the environment and redacts the DSN, the data key and the client secret.
@@ -331,6 +333,17 @@ an `Origin`, exactly the scheme and Host of that request; otherwise it gets `403
 runs. An absent `Origin` is allowed (old TV WebViews omit it on same-origin requests). No CORS
 headers are ever sent.
 
+### Browser-facing origin
+
+The API builds the origin from the request `Host` and the `X-Lampa-Proto` header. Apache in
+`lampa-web` always replaces `X-Lampa-Proto`, so a client cannot set it. The value is the scheme
+that Apache received. One exception applies: when `X-Forwarded-Proto` is exactly `https`, the
+value is `https`. The public gateway ends TLS and sends this header. Any other value, for
+example `ftp` or `https, http`, keeps the Apache scheme. The gateway must also keep `Host`.
+
+A client that reaches port `8092` directly can send `X-Forwarded-Proto: https` too. This
+changes the origin of that client's own requests only.
+
 ### Keycloak prerequisites
 
 In realm `svtlv`, the confidential client `svtlv-lampa`: Standard flow and OAuth 2.0 Device
@@ -341,6 +354,11 @@ and optionally a `picture` user-attribute mapper for avatars. Revalidation also 
 settings shared with Svtlv, which revalidates the same way: SSO Session Idle ≥ 31 days, SSO
 Session Max ≥ 180 days, the client's session idle/max unset or no shorter, and **Revoke Refresh
 Token off**.
+
+For public access through the gateway, the user adds these two URIs to the client:
+
+- redirect URI `https://svtlvtv.fly.dev/api/v1/auth/callback`;
+- post-logout redirect URI `https://svtlvtv.fly.dev/`.
 
 The configured issuer must equal the `iss` Keycloak issues, every endpoint its discovery
 document advertises (token, device authorization, JWKS, introspection) must be reachable from
@@ -580,7 +598,7 @@ including documentation checks against the routes, migration SQL and scope inven
 `.github/workflows/deploy-docker.yaml` (`workflow_dispatch` only, default branch only) has one
 input, `environment` (Development / Test / Production, default Production), written into the
 server `.env` as `LAMPA_ENVIRONMENT`; Development fails the `prepare` job, since it only works
-for a local `go run`. The public URL and Keycloak Authority come from the selected appsettings
+for a local `go run`. The Keycloak Authority comes from the selected appsettings
 files. `LAMPA_KEYCLOAK_CLIENT_SECRET` remains a required secret. The release publishes web as
 `8092:80` on all host interfaces, preserving LAN and Tailscale access. It builds `ghcr.io/<owner>/lampa-web` and
 `ghcr.io/<owner>/lampa-api` (branch, `<branch>-<sha>` and `latest` tags). It copies the base and
