@@ -102,8 +102,8 @@ services:
       LOG_HTML: "false"
       CAPTCHA_SOLVER: none
       TZ: Asia/Jerusalem
-    # nothing is published: the vendor warns against exposing it, and Jackett reaches it
-    # on the default network. tmpfs keeps Chromium's temporary files off the disk.
+    # Do not publish a host port. Keep the API on the Docker networks below.
+    # tmpfs keeps Chromium's temporary files off the disk.
     tmpfs:
       - /tmp:size=256M,mode=1777
     healthcheck:
@@ -115,6 +115,9 @@ services:
       start_period: 30s
     networks:
       default:
+        aliases:
+          - flaresolverr
+      monitoring_external:
         aliases:
           - flaresolverr
 

@@ -565,6 +565,12 @@ publishes no port and keeps no data. To use it, open the Jackett dashboard, set
 **FlareSolverr Max Timeout** and select **Apply server settings**. Then test the
 indexers that reported Cloudflare errors.
 
+Jackett uses the default Docker network. Svtlv Monitoring uses the shared
+`svtlv_monitoring_external` network to check `http://flaresolverr:8191/health`.
+Containers on that network can also access the FlareSolverr API. Do not publish
+port `8191` on the host. After deployment, make sure that Svtlv Monitoring reports
+a new `Healthy` result for `flaresolverr`.
+
 In **Settings → Parser**, the **Default** timeout gives each Torznab request
 through TorrServer 50 seconds per attempt. RuTor and direct Jackett and Prowlarr
 searches get 15 seconds per attempt. **Both** mode uses 15 seconds for RuTor and

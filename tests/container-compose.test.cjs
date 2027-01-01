@@ -202,17 +202,22 @@ test('Jackett readiness uses a bounded anonymous health request without searchin
   assert.equal(health.retries, 5);
 });
 
-test('FlareSolverr is pinned, private to the default network and reachable by its alias', t => {
-  const server = config(fixture(t)).services.flaresolverr;
+test('FlareSolverr keeps its Jackett alias and joins the monitoring network without a host port', t => {
+  const model = config(fixture(t));
+  const server = model.services.flaresolverr;
   assert.equal(server.image, flaresolverrPin);
   assert.equal(server.container_name, 'flaresolverr');
   assert.equal(server.restart, 'unless-stopped');
   assert.deepEqual(server.environment, {
     LOG_LEVEL: 'info', LOG_HTML: 'false', CAPTCHA_SOLVER: 'none', TZ: 'Asia/Jerusalem'
   });
-  // The vendor warns against exposing the proxy; Jackett uses http://flaresolverr:8191.
+  // Jackett and Monitoring use the same DNS name on their respective Docker networks.
   assert.ok(server.ports == null, 'ports');
-  assert.deepEqual(server.networks, {default: {aliases: ['flaresolverr']}});
+  assert.deepEqual(server.networks, {
+    default: {aliases: ['flaresolverr']}, monitoring_external: {aliases: ['flaresolverr']}
+  });
+  assert.equal(model.networks.monitoring_external.name, 'svtlv_monitoring_external');
+  assert.equal(model.networks.monitoring_external.external, true);
   assert.deepEqual(server.tmpfs, ['/tmp:size=256M,mode=1777']);
   assert.deepEqual(server.healthcheck.test, ['CMD', 'curl', '-fsS', '--max-time', '3',
     '--output', '/dev/null', 'http://127.0.0.1:8191/health']);
